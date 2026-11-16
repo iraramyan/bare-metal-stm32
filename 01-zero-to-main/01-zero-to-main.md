@@ -66,7 +66,7 @@ At first we define a section, then write its properties.
 ```
 
 Let's go through what each element of syntax means. `.section` defines a section, `.vector_table` here is the name for the section. `"a"` means that the section is allocatable and should be added into the firmware image. And `%progbits` means the data contains actual data (stands for program bits).
-Here we defined each entry and its corresponding value. `.word` puts a 32-bit address into the section (the size varies depending on the chip). The first one is the stack. Usually, we call it `_estack`, but I changed the name. Again, as long as it matches with the linker script, it's fine. Next two entries are the Reset Handler and...a Default Handler?
+Here we defined each entry and its corresponding value. `.word` puts a 32-bit address into the section. The first one is the stack. Usually, we call it `_estack`, but I changed the name. Again, as long as it matches with the linker script, it's fine. Next two entries are the Reset Handler and...a Default Handler?
 Since we don't delve into interrupts and other handlers expect for the Reset Handler, we will use `Default Handler` to handle interrupts. A default handler is simply an infinite loop. In my code there's only one entry after the Reset Handler, so it will handle the NMI(Non maskable interrupt, check in the [vector table table above](./assets/vector.png)).
 
 Next section we want to create is the `.text` section for the Reset_Handler. `.text` is the section containing instructions that should be executed.
@@ -78,12 +78,12 @@ Reset_Handler:
   bl main
 
 hang:
-  bl hang
+  b hang
 ```
 
-Here, we create a section `.text` called `.Reset_Handler`. The later is added for better organization, and you can put all the instructions into one .text section. But the first option is more readable and cleaner, so it's more recommended. `.type Reset_Handler` tells the assembler that Reset_Handler is a function (`%function`).
+Here, we create a section called `.text.Reset_Handler`. Even though you can put all the instructions into one .text section, organizing sections in specific names is more readable and cleaner, and the linker will put all the instructions together anyway. `ax` stands for "". `.type Reset_Handler` tells the assembler that Reset_Handler is a function (`%function`), and tells it to set the **Thumb bit**.
 `Reset_Handler:` and `hang:` are called **labels**. They simply mark the location inside the file so the code can jump to it or use it.
-Then we have `bl main` instruction. `bl` means "branch and put the return address inside the Link Register" (check the ARM Cortex-M manual). Branch means jump to a chunk of code or a location. Here we are branching to the `main()` function (finally, our execution will happen soon!!). But...where is that `main()`? How will the processor know where to jump? And `main()` is not the only unresolved symbol here (objects the assembler doesn't know about yet are called unresolved symbols). We also notice that `stack` value is not provided either. At this stage the code will still assemble, assuming that the linker will provide the missing data. We will see where the stack value comes from after getting to linking. But now lets return to `main()`. We want to tell the assembler that `main()` is in another file (which is the file with your code, typically "main.c"). To do exactly that, we add this right after `.cpu cortex-m4`:
+Then we have `bl main` instruction. `bl` means "branch and put the return address inside the Link Register" (check the ARM Cortex-M manual). Branch means jump to a chunk of code or a location. Here we are branching to the `main()` function (finally, our execution will happen soon!!). But...where is that `main()`? How will the processor know where to jump? And `main()` is not the only **unresolved symbol** here (objects the assembler doesn't know about yet are called unresolved symbols). We also notice that `stack` value is not provided either. At this stage the code will still assemble, assuming that the linker will provide the missing data. The linker will look through all the files linked and look for the missing ones. Even through sometimes, for readability purposes, we want to explicitly tell the assembler that `main()` is in another file. To do exactly that, we add this right after `.cpu cortex-m4`:
 
 ```asm
 .extern main
