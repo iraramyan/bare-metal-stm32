@@ -22,6 +22,7 @@ Let's understand each one by one.
 
 After you press reset, the processor selects where to boot from. The chip has 3 memory options to boot from: Flash memory, SRAM/RAM memory, or System memory. Most of the time, especially working with [ST-Links](https://www.st.com/en/development-tools/st-link-v2.html), we choose Flash memory as our code is stored there. Flash memory boot option is selected by default, but you can change it with necessity. Each memory section has its own address in the chip, and you can see it in the reference manual/datasheet in a memory mapping section.
 
+![memory mapping](./assets/memorymap.png)
 
 ### Step 2: Memory mapping
 
