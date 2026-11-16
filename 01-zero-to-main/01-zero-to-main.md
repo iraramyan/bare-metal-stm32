@@ -22,7 +22,7 @@ Let's understand each one by one.
 
 After you press reset, the processor selects where to boot from. The chip has 3 memory options to boot from: Flash memory, SRAM/RAM memory, or System memory(built-in ROM bootloader). Most of the time we choose Flash memory as our code is stored there. Flash memory boot option is selected by default, but you can change it with necessity, with the BOOT0 and BOOT1 pins. Each memory section has its own address in the chip, and you can see it in the reference manual/datasheet in the memory mapping section.
 
-![memory mapping](./assets/memorymap.png)
+![memory mapping](./assets/memmap.png)
 
 We see here, Flash memory starts at the address `0x08000000`. This is important to note for the next step.
 
