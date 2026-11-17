@@ -40,15 +40,14 @@ The very first entry (the "reserved" one), is the address of the top of the stac
 
 ## Writing Minimal Startup Code
 
-Now we know what the processor expects, so let’s give it exactly that. The purpose of a startup code is, essentially, to provide vector table entries in the right order and set up the environment to execute `main()`. The startup can be written in C or Thumb assembly, but it's more preferable to use assembly. Assembly allows you to have more control over the setup and it's easier to debug. Here we will also use assembly (more specifically, **ARM Thumb assembly**).
+Now we know what the processor expects, so let’s give it exactly that. The purpose of a startup code is, essentially, to provide vector table entries in the right order and set up the environment to execute `main()`. Startup can be written in C or Thumb assembly, but it's more preferable to use assembly. Assembly allows you to have more control over the setup and see what the processor is exactly doing. Here we will also use assembly (more specifically, **ARM Thumb assembly**).
 
 *In this section we will write the most minimal startup code, assuming there are no global/static variables. Only after understanding the minimal setup, we will move on to the full startup code.*
 
-Any assembly code starts with 3 lines:
-
+Our assembly code starts with 3 lines:
 
 `.syntax unified`
-Selects a consistent syntax for writing both ARM and Thumb assembly
+Selects a consistent syntax for writing both ARM and Thumb assembly. We want to include this line for modern code.
 
 `.thumb`
 Enables the Thumb instructions
@@ -58,7 +57,7 @@ Selects which processor the code is written for (replace the "4" with the one ma
 
 In assembly, it's common to divide code into **sections**. A section in assembly is a named part of the file that groups related content, such as .bss, .data, etc. (we will learn about them later). We've already learned the vector table goes first in memory, so let's start from it.
 
-*Note: object files do not decide **the order of sections**. That's the linker's job. But the startup code must provide the correct order of **entries** in the vector table.*
+*Note: startup files do not decide **the order of sections**. That's the linker's job. But the startup code must provide the correct order of **entries** in the vector table.*
 
 You can name your sections as you wish as long as they match with the linker script that we will write next. Vector table is oftentimes called `.isr_vector`, but we will call it `.vector_table` here.
 
