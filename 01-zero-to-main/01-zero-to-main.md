@@ -174,24 +174,46 @@ Default_Handler:
 
 ## Understanding What Full Startup Code Does
 
+Minimal startup code we wrote above is fine for quick small tests, but when it comes to real projects (especially those with global/static variables in the code), we must write startup fully.
 
+I've mentioned global and static variables quite a few times throughout the chapter. What are they and why do we care so much about them? These variables have static duration, meaning they exist throughout the program's execution and do not get created and destroyed on each function call.
+**Global variables** are commonly understood as file-scope variables, defined outside of any function. The `static` keyword can also be used for variables declared inside functions. Unlike ordinary local variables, these retain their values between function calls because they also have static storage duration.
+
+Consider this snippet of code:
+
+```c
+int counter = 10;
+int result;
+
+int main(void) {
+    static int number = 1;
+}
+```
+
+Every variable in this code is global or static. Our program expects them to be at their addresses in RAM with the right values already there. RAM  So our responsibility is to provide that because without startup, RAM contains garbage after reset.
+
+Notice something in the code? All the variables have initial values except for `result`. Variables like `result` are called **uninitialized**, and those that hold initial values are called **initialized**. In fact, "uninitialized" is just a name.The C language guarantees zero-initialization for objects with static storage duration that have no explicit initializer.
 
 ### Initialized Data (.data)
 
-Initialized variables have their initial values stored in Flash memory. However, Flash memory is non-volatile and is intended for persistent program storage, whereas writable variables need to reside in RAM during execution.
-That's why we copy the initial values from Flash into RAM before entering `main()`.
+Initialized variables have their initial values stored in Flash memory. RAM loses its contents at power-off, so the initial values must live in Flash. But variables must be writable at runtime, so they must live in RAM. Hence the copy.
 We arrange two locations for `.data`:
 1. **LMA (Load Memory Address)** -> where the initial contents are stored, in Flash
 2. **VMA (Virtual Memory Address)** -> where it's supposed to reside during execution, in RAM
+
+*Note: despite the name, there is no virtual memory on this MCU. VMA simply means the address the code will use at runtime*
 
 In startup code we copy initialized variables from LMA to VMA.
 
 ### Uninitialized Data (.bss)
 
+Uninitialized data, as mentioned, should be cleared (zeroed) in RAM and reside inside `.bss` section in RAM. Note that variables that are initialized to zero should also reside inside the `.bss` section. 
 
-
-A question arises: *why don't we put both initialized and uninitialized data inside .data section?*. Technically, you could, by writing a specific startup code and linker script. But there is a smart reason behind why it's not done that way. You see, we store initialized data inside a separate section in Flash memory because we have to copy particular values, and .data inside Flash allows us to have those values so we can copy and initialize them correctly, as our program expects. However, for uninitialized data, we know its value is always zero. So we simply clear or zero its space inside RAM. If we stored zero-values inside Flash memory, it would occupy space. Flash memory of MCUs is quite limited, so it's preferable to avoid clogging it as much as possible.
-
+A question arises: *why don't we put both initialized and zero-initialized data inside the `.data` section?*
+Technically, we could, by writing a specific startup code and linker script. However, there's a smart reason why we don't do that.
+You see, we store the initial values of initialized variables in a separate section in Flash memory because we need those values to initialize the corresponding variables in RAM. The startup code copies these values from Flash to RAM, ensuring that our variables have the initial values expected by the C program.
+However, for zero-initialized data, we already know what its initial value should be: zero. So, instead of storing zero-values in Flash, we simply clear the corresponding space in RAM during startup.
+If we stored all those zero-values in Flash, we would unnecessarily waste storage space. Since MCU Flash memory is often limited, we want to avoid that.
 
 ### Step 1: Copy initialized data
 
