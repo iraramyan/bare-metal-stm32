@@ -170,7 +170,7 @@ hang:
 Default_Handler:
         b Default_Handler
 ```
-[see minimal-startup.s file](./minimal-startup.s)
+[See minimal-startup.s file](./minimal-startup.s)
 
 ## Understanding What Full Startup Code Does
 
