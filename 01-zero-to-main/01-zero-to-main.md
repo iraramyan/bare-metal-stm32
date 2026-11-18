@@ -365,7 +365,7 @@ Just like `sdata` and `edata`, `.bss` has its section start and end symbols too:
 
 *Question for the reader: why doesn't isn't there `sibss`?*
 
-And we are storing their addresses inside r2 and r4 respectively. And inside r3, we store `#0`. But here `#0` is not an offset but a zero that we use to clear RAM with. What's more, we do not have any offset here. Instead, we will increment `sbss` directly.
+And we are storing their addresses inside r2 and r4 respectively. And inside r3, we store `#0`. But here `#0` is not an offset but a zero that we use to clear RAM with. What's more, we do not have any offset here. Instead, we will increment the address inside r2 directly.
 Then we jump to the boundary-checking loop, just like before.
 
 ```asm
@@ -382,7 +382,88 @@ ZeroData:
   adds r2, r2, #4
 ```
 
-What happens is that we store r3 (which holds 0) into RAM. After that we increment `sbss` by word-size.
+What happens is that we store r3 (which holds 0) into RAM. After that we increment the address inside r2 by word-size.
+
+Now we can see what `Reset_Handler` looks like:
+
+
+```asm
+Reset_Handler:
+  ldr r0, =sdata
+  ldr r1, =edata
+  ldr r2, =sidata
+  movs r3, #0
+  b LoopCopyData
+
+CopyData:
+  ldr r4, [r2, r3]
+  str r4, [r0, r3]
+  adds r3, r3, #4
+
+LoopCopyData:
+  adds r4, r0, r3
+  cmp r4, r1
+  bcc CopyData
+
+  ldr r2, =sbss
+  ldr r4, =ebss
+  movs r3, #0
+  b LoopZeroData
+
+ZeroData:
+  str  r3, [r2]
+  adds r2, r2, #4
+
+LoopZeroData:
+  cmp r2, r4
+  bcc ZeroData
+
+  bl main
+
+hang:
+  b hang
+```
+
+*Note: I changed the order of chunks so that it has the right logical flow.*
+
+Now I want us to return to the vector table we temporarily abandoned. As we said, it contains roughly 100 entries, which the processor interprets as addresses for interrupt handlers. If an interrupt fires and we don't have the entry defined for it, it will interpret bytes that happen to reside at that position in memory as a handler address. Since we don't discuss interrupts in this chapter, we will replace every interrupt with a `Default_Handler`. Also consider the "reserved" entries that we should not ignore. We will place a `0` in their slots.
+Introducing a very handy instruction called `.rept N`. This instruction repeats the line of code followed by it. For example:
+```asm
+.rept 3
+.word Default_Handler
+```
+
+Is the same as:
+```asm
+.word Default_Handler
+.word Default_Handler
+.word Default_Handler
+```
+
+So let's use it to rewrite the vector table.
+
+```asm
+.section .vector_table, "a", %progbits
+.word stack
+.word Reset_Handler
+
+.rept 5
+.word Default_Handler
+
+.rept 4
+.word 0
+
+.rept 2
+.word Default_Handler
+
+// etc...
+```
+
+*Note: the final vector table has more entries than this. You can see it in the [full startup code file](./full-startup.s)*
+
+
+
+
 
 
 
