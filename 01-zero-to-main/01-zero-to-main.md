@@ -252,7 +252,7 @@ hang:
 *Note 1: in startup code, the order of sections doesn't matter.*
 *Note 2: I removed the vector table on purpose, it will be added later*
 
-### Step 1: Copy initialized data
+### Step 1: Copy Initialized Data
 
 Initialized data should be copied after reset, before entering `main()`, so write the code inside Reset Handler: after `Reset_Handler` definition and before `bl main`.
 
@@ -347,5 +347,18 @@ After the first iteration, our register table will look like this:
 | r3       | 4              | Current offset        |
 | r4       | `Value read from flash`     | Last copied word |
 
+
+### Step 2: Zero Uninitialized Data
+
+The process of zeroing data is similar to what we just wrote.
+
+We start from preparing the registers.
+
+```asm
+ldr r2, =sbss
+ldr r4, =ebss
+movs r3, #0
+b LoopZeroData
+```
 
 
