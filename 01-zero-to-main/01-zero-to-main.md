@@ -429,6 +429,7 @@ Introducing a very handy instruction called `.rept N`. This instruction repeats 
 ```asm
 .rept 3
 .word Default_Handler
+.endr
 ```
 
 Is the same as:
@@ -447,17 +448,22 @@ So let's use it to rewrite the vector table.
 
 .rept 5
 .word Default_Handler
+.endr
 
 .rept 4
 .word 0
+.endr
 
 .rept 2
 .word Default_Handler
+.endr
 
 // etc...
 ```
 
 *Note: the final vector table has more entries than this. You can see it in the [full startup code file](./full-startup.s)*
+
+Now our processor will handle every interrupt with an infinite loop instead of interpreting random bytes as handler addresses (yay :D). [See the full startup code](./full-startup.s)
 
 
 
