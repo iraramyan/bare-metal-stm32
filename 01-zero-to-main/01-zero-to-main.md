@@ -23,7 +23,7 @@ Let's understand each one by one.
 
 After reset, the MCU’s boot logic reads the BOOT0 pin (and BOOT1 on some chips) to decide where to boot from. The chip has three options to boot from: Flash memory, SRAM/RAM memory, or System memory (built-in ROM bootloader). Most of the time we choose Flash memory because our code is stored there. Flash memory boot option is selected by default, but you can change it if necessary, using BOOT0/BOOT1 pins. Each memory section has its own address in the chip, and you can see it in the reference manual/datasheet in the memory mapping section.
 
-<img src="./assets/memmap.png" width="300">
+<img src="./assets/memmap.png" width="450">
 
 In the diagram above, we see that Flash memory starts at the address `0x08000000`. This is important to note for the next step.
 
@@ -35,7 +35,7 @@ At reset, the core reads two words from the very start of the address space: the
 
 After the reset event is triggered, boot memory is selected and memory is mapped to 0, the processor looks for the vector table, which should be the first thing in memory. What is a vector table? Think of it like your MCU's phonebook. It keeps entries needed for executing code. In the manual each entry is a row with a title and its address, but in memory it's just an array of 32-bit words which the processor knows how to interpret. You can see the vector table of your chip and its entries in the Reference Manual.
 
-![vector table](./assets/vector.png)
+<img src="./assets/vector.png" width="600">
 
 The very first entry (labeled "reserved" in the manual) is the initial value of the **stack pointer**. The stack grows downward, so this value is the end of RAM: RAM start + RAM size. Why does the MCU read it first? Any function needs a stack to execute, so we provide its address as the first entry. All the following entries are addresses of functions, so the processor wants to know where the stack is to before it can run them. The functions in the vector table are called **handlers**, and as the name suggests, they help with handling events like interrupts or reset. The second entry is called a **Reset Handler**. This is the function that tells the processor exactly what to do after reset, and here the real zero-to-main work starts to happen. We want to provide the code for Reset Handler in our startup file, as well as the vector table in its right order.
 
