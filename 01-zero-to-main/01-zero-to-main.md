@@ -1,26 +1,27 @@
 # Chapter 1: Zero-to-Main
 
-Learning embedded systems requires a solid understanding of how microcontrollers work under the hood. Skills like writing your own startup code and linker script become very handy and even necessary the more complex and specific your projects get. And to obtain these skills, it is crucial to understand what your MCU does before executing `main()`. In this chapter we will delve into the **zero to main** process, read the reference manual, and write our own startup code and linker script. By the end of this chapter you should understand why your MCU works the way it does and be able to explain how.
+Learning embedded systems requires a solid understanding of how microcontrollers work under the hood. Skills like writing your own startup code and linker script become very handy and even necessary the more complex and specific your projects get. And to obtain these skills, it is crucial to understand what your MCU does before executing `main()`. In this chapter we will delve into the **zero to main** process, read the reference manual, and write our own startup code and linker script. By the end of this chapter you should understand why your MCU works the way it does and write startup codes and linker scripts specific to your projects.
 
-*Note: I will be using STM32F411CEU6 (Black Pill), but you can use any ST chip and its corresponding manual/datasheet.*
+*Note: I will be using STM32F411CEU6 (Black Pill), but you can use any STM32 chip and its corresponding manual/datasheet.*
 
 ## Building vs Running
 
-Before we start, I want you to understand the difference between building the code vs runtime. As you may already know, you have complete control over the chip. It will do what you tell it to (assuming no RTOS). But the MCU does not know any programming language: it only understands a sequence of bits and interprets it in a specific way. So your responsibility is to provide the right sequence of those bits. But how do you do that? This is what the **building process** defines. It's the whole process of writing, collecting and organizing code (compiling, assembling, linking) to get the right sequence of bits (machine code) that you will feed your MCU. And the MCU executing that code is called the **runtime**.
+Before we start, I want you to understand the difference between building the code vs runtime. As you may already know, you have complete control over the chip. It will do what you tell it to (assuming no RTOS). But the MCU does not know any programming language: it only understands a sequence of bits and interprets it in a specific way. Your responsibility is to provide the right sequence of those bits. But how do you do that? This is what the **building process** defines. It's the whole process of writing, collecting and organizing code (compiling, assembling, linking) to get the right sequence of bits called **machine code** that you will feed your MCU. The process of the MCU executing that code is called **runtime**.
+In this chapter we will focus on building process and understand how the chip interprets our machine code during runtime.
 
 ## How to provide the right sequence of bits?
 
-To answer that question we want to understand the processor of the chip. Many MCUs, including STM32, use Arm Cortex-M processor [check out Cortex-M guide](https://community.arm.com/cfs-file/__key/telligent-evolution-components-attachments/01-2142-00-00-00-00-52-96/White-Paper-_2D00_-Cortex_2D00_M-for-Beginners-_2D00_-2016-_2800_final-v3_2900_.pdf). There are things the processor expects to happen and interprets the bits accordingly. Those "things" can be listed:
+To answer that question we want to understand the processor of the chip. Many MCUs, including STM32, use Arm Cortex-M processor [see Cortex-M guide](https://community.arm.com/cfs-file/__key/telligent-evolution-components-attachments/01-2142-00-00-00-00-52-96/White-Paper-_2D00_-Cortex_2D00_M-for-Beginners-_2D00_-2016-_2800_final-v3_2900_.pdf). There are things the processor expects to happen and interprets the bits accordingly. Those "things" can be listed:
 
 1. Boot from the selected memory
-2. Memory mapping
-3. Look for the vector table
+2. Memory mapping (aliasing)
+3. Reading the vector table
 
 Let's understand each one by one.
 
 ### Step 1: Booting from selected memory
 
-After reset, the MCU’s boot logic reads the BOOT0 pin (and BOOT1 on some chips) to decide where to boot from. The chip has 3 memory options to boot from: Flash memory, SRAM/RAM memory, or System memory (built-in ROM bootloader). Most of the time we choose Flash memory as our code is stored there. Flash memory boot option is selected by default, but you can change it if necessary, using BOOT0/BOOT1 pins. Each memory section has its own address in the chip, and you can see it in the reference manual/datasheet in the memory mapping section.
+After reset, the MCU’s boot logic reads the BOOT0 pin (and BOOT1 on some chips) to decide where to boot from. The chip has three options to boot from: Flash memory, SRAM/RAM memory, or System memory (built-in ROM bootloader). Most of the time we choose Flash memory because our code is stored there. Flash memory boot option is selected by default, but you can change it if necessary, using BOOT0/BOOT1 pins. Each memory section has its own address in the chip, and you can see it in the reference manual/datasheet in the memory mapping section.
 
 ![memory mapping](./assets/memmap.png)
 
@@ -32,17 +33,19 @@ At reset, the core reads two words from the very start of the address space: the
 
 ### Step 3: Vector table
 
-After the reset event is triggered, boot memory is selected and memory is mapped to 0, the processor looks for the vector table, which should be the first thing in memory. What is a vector table? Think of it like your MCU's phonebook. It keeps entries needed for executing code. Each entry is a row with a title and its address (in the manual), but in memory it's just an array of 32-bit words which the processor knows how to interpret. The processor expects the vector table to be first in the selected memory. You can see the vector table of your chip and its entries in the Reference Manual.
+After the reset event is triggered, boot memory is selected and memory is mapped to 0, the processor looks for the vector table, which should be the first thing in memory. What is a vector table? Think of it like your MCU's phonebook. It keeps entries needed for executing code. In the manual each entry is a row with a title and its address, but in memory it's just an array of 32-bit words which the processor knows how to interpret. You can see the vector table of your chip and its entries in the Reference Manual.
 
 ![vector table](./assets/vector.png)
 
-The very first entry (labeled "reserved" in the manual) is the initial value of the **stack pointer**. The stack grows downward, so this value is the end of RAM: RAM start + RAM size. Why does the MCU read it first? Any function needs a stack to execute, so we provide its address as the first entry. All the following entries are addresses of functions, the processor wants to know where the stack is to before it can run them. The functions in the vector table are called **handlers**, and as the name suggests, they help with handling events like interrupts or reset. The second entry is called a **Reset Handler**. This is the function that tells the processor exactly what to do after reset, and here the real zero-to-main work starts to happen. We want to provide the code for Reset Handler in our startup file, as well as the vector table in its right order.
+The very first entry (labeled "reserved" in the manual) is the initial value of the **stack pointer**. The stack grows downward, so this value is the end of RAM: RAM start + RAM size. Why does the MCU read it first? Any function needs a stack to execute, so we provide its address as the first entry. All the following entries are addresses of functions, so the processor wants to know where the stack is to before it can run them. The functions in the vector table are called **handlers**, and as the name suggests, they help with handling events like interrupts or reset. The second entry is called a **Reset Handler**. This is the function that tells the processor exactly what to do after reset, and here the real zero-to-main work starts to happen. We want to provide the code for Reset Handler in our startup file, as well as the vector table in its right order.
+
+*Note: besides function/handler addresses and the stack pointer, the vector table also contains "reserved" entries. These slots don't point to any handler but still occupy positions, so when writing contents of the vector table in startup code, we must shift everything else.*
 
 ## Writing Minimal Startup Code
 
-Now we know what the processor expects, so let’s give it exactly that. The purpose of startup code is, essentially, to provide vector table entries in the right order and set up the environment to execute `main()`. Startup can be written in C or Thumb assembly, but it's preferable to use assembly. Assembly allows you to have more control over the setup and see what the processor is exactly doing. Here we will also use assembly (more specifically, **Arm Thumb assembly**).
+Now we know what the processor expects, so let’s give it exactly that. The purpose of startup code is, essentially, to provide vector table entries in the right order and set up the environment to execute `main()`. Startup can be written in C or Thumb assembly, but it's preferable to use assembly. Assembly allows you to have more control over the setup and see what the processor is exactly doing. Here we will use assembly (more specifically, **Arm Thumb assembly**).
 
-*In this section we will write the most minimal startup code, assuming there are no global/static variables. Only after understanding the minimal setup, we will move on to the full startup code.*
+*Note: in this section we will write the most minimal startup code, assuming there are no global/static variables. Only after understanding the minimal setup, we will move on to writing full startup code.*
 
 Our assembly code starts with 3 lines:
 
@@ -50,14 +53,14 @@ Our assembly code starts with 3 lines:
 Selects a consistent syntax for writing both Arm and Thumb assembly. Always include this line for modern code.
 
 `.thumb`
-Enables the Thumb instructions
+Enables the Thumb instructions.
 
 `.cpu cortex-m4`
-Selects which processor the code is written for (replace the "4" with the one matching your chip)
+Selects which processor the code is written for (replace '4' with the Cortex-M core matching your MCU).
 
-In assembly, it's common to divide code into **sections**. A section in assembly is a named part of the file that groups related content, such as .bss, .data, etc. (we will learn about them later). We've already learned the vector table goes first in memory, so let's start from it.
+In assembly, it's common to divide code into **sections**. A section in assembly is a named part of the file that groups related content, such as `.bss`, `.data`, etc. (we will learn about them later). We've already learned the vector table goes first in memory, so let's start from it.
 
-*Note: startup files do not decide **the order of sections**. That's the linker's job. But the startup code must provide the correct order of **entries** in the vector table.*
+*Note: startup files do not decide **the order of sections**. That's the linker's job. But the startup code must provide the right order of **entries** in the vector table.*
 
 You can name your sections as you wish as long as they match with the linker script that we will write next. Vector table is oftentimes called `.isr_vector`, but we will call it `.vector_table` here.
 
@@ -75,14 +78,15 @@ Let's go through what each element of syntax means.
 `"a"` is called a **section flag**. It means that the section is allocatable and the linker gives it an address in memory.
 `%progbits` means the section has actual contents stored in the file (our code or data), as opposed to `%nobits`, which is for sections like `.bss` that take up space in RAM but store nothing in the file. We’ll see that later.
 
-In this snippet, we define each entry and its corresponding value. `.word` puts a 32-bit value into the section. The first one is the stack. Usually, we call it `_estack`, but I changed the name. Again, as long as it matches with the linker script, it's fine. Next two entries are the Reset Handler and...a Default Handler?
-Since we don't delve into interrupts and other handlers except for the Reset Handler in this chapter, we will use `Default_Handler` to handle interrupts. A default handler is simply an infinite loop. In my code there's only one entry after the Reset Handler, so it turns out to handle the NMI (Non-maskable interrupt, check in the [vector table above](./assets/vector.png)). But in memory, vector table contains roughly 100 entries for different interrupts, and if an interrupt fires that isn't in our table, the processor will read garbage past its end. This is a deliberate shortcut, we will write the full table later.
+In this snippet, we define each entry and its corresponding value. `.word` puts a 32-bit value into the section. The first one is the stack. Usually, we call it `_estack`, but I changed the name to `stack`. Again, as long as it matches with the linker script, it's fine. Next two entries are the Reset Handler and...a Default Handler?
+Since we don't delve into interrupts and other handlers except for the Reset Handler in this chapter, we will use `Default_Handler` to handle interrupts. A default handler is simply an infinite loop. In my code there's only one entry after the Reset Handler, so it turns out to handle the NMI (Non-maskable interrupt, see the [vector table above](./assets/vector.png)). But in memory, vector table contains roughly 100 entries for different interrupts, and if an interrupt fires that isn't in our table, the processor will read garbage past its end. This is a deliberate shortcut, we will write the full table later.
 
-Next section we want to create is the `.text` section for the Reset_Handler. `.text` contains instructions that should be executed.
+Next section we want to create is the `.text` section to define `Reset_Handler`. `.text` contains instructions that should be executed.
 
 ```asm
 .section .text.Reset_Handler, "ax", %progbits
 .type Reset_Handler, %function
+.thumb_func
 Reset_Handler:
   bl main
 
@@ -90,21 +94,23 @@ hang:
   b hang
 ```
 
-The created section is called `.text.Reset_Handler`. Even though you can put all the instructions into one `.text` section, organizing them by giving specific names is more readable, and we will make the linker put together every section including ".text*" anyway.
-`ax` section flags stand for "allocatable and executable". This means that the contents of this section should be included in the firmware image, and they are instructions to be executed. 
+The created section is called `.text.Reset_Handler`. Even though you can put all the instructions into one `.text` section, organizing them by giving specific names is more readable, and we will make the linker put together every section including `.text*` anyway.
+`ax` section flags stand for "allocatable and executable". This means that the contents of this section are allocatable, and they are instructions to be executed. 
 
-*Good to know: besides "a" and "x" section flags, we have the "w" flag. It means that the contents of the section are writable (can be changed). We will use this flag when writing the full startup code.*
+*Good to know: besides "a" and "x" section flags, we have the "w" flag. It means that the contents of the section are writable (can be changed). We will use this flag when writing full startup code.*
 
-`%progbits`, as we already know, tells that the section contains actual data.
-`.type Reset_Handler` marks `Reset_Handler` as a function (`%function`), and makes the assembler set the **Thumb bit**. This matters because Cortex-M can only run Thumb code, and the processor reads bit 0 of every address it jumps to. If it’s 0, the processor thinks you’re asking for Arm mode and faults. That’s why every function address in the vector table must be odd.
+`%progbits`, as we already know, tells the assembler that the section contains actual data.
+`.type Reset_Handler` marks `Reset_Handler` a function (`%function`), and `.thumb_func` makes the assembler set the **Thumb bit**. This matters because Cortex-M can only run Thumb code, and the processor reads bit 0 of every address it jumps to. If it’s 0, the processor thinks you’re asking for Arm mode and faults. That’s why every function address in the vector table must be odd.
 `Reset_Handler:` and `hang:` are called **labels**. They simply mark a location inside the object file so the code can jump to it or use it.
-Then we have the `bl main` instruction. `bl` means "branch and put the return address inside the Link Register" (check the Arm Cortex-M manual). Branch means jumping to a chunk of code or a location. Here we are branching to the `main()` function (finally, our execution will happen soon!!). But...where is that `main()`? How will the processor know where to jump? And `main()` is not the only **unresolved symbol** here (objects the assembler doesn't know about yet are called unresolved symbols). We also notice that `stack` value is not provided either. At this stage the code will still assemble, assuming that the linker will provide missing data. The linker will look through all the files linked and look for the missing ones. Sometimes, for readability, we tell the assembler that `main()` lives in another file with `.extern main`. This is purely documentation as the assembler treats any undefined symbol as external anyway.
+Then we have the `bl main` instruction. `bl` means "branch and put the return address inside the Link Register" (see the Arm Cortex-M manual). Branch means jumping to a chunk of code or a location. Here we are branching to the `main()` function (finally, our execution will happen soon!!). But...where is that `main()`? How will the processor know where to jump? And `main()` is not the only **unresolved symbol** here (objects the assembler doesn't know about yet are called unresolved symbols). We notice that `stack` value is not provided either. At this stage the code will still assemble, assuming that the linker will provide missing data. The linker will look through all the files linked and look for the missing ones.
+
+Sometimes, for readability, we explicitly tell the assembler that `main()` lives in another file with `.extern main`. This is purely documentation as the assembler treats any undefined symbol as external anyway.
 
 ```asm
 .extern main
 ```
 
-After `main()` is executed, we have an infinite loop (`hang`) just in case it returns. In embedded, the main function must not return, but just in case it does, and we have no OS to handle it, we enter an infinite loop.
+After `main()` is executed, we have an infinite loop (`b hang`, which just jumps to itself) just in case it returns. In embedded, the main function must not return, but just in case it does, and we have no OS to handle it, we enter an infinite loop.
 
 *What if there was no infinite loop? What would happen if the main function returned and there was nothing to handle?*
 This is an important question to understand. After `main()` returns, the processor simply continues with instructions after `bl main`. If nothing comes after the `main()`, there are no instructions to execute. It might execute unintended instructions or interpret other bits as instructions, and would most likely end in a HardFault. So it's safer to make it enter an infinite loop and wait forever. Without it, execution would run past the end of the function into whatever bytes come next. But remember that in embedded, by convention, `main()` never returns.
@@ -116,3 +122,57 @@ Another thing we want to add above is
 ```
 
 This makes `Reset_Handler` visible to the linker.
+
+Let's define another section for the `Default_Handler`, called `.text.Default_Handler`.
+
+```asm
+.section .text.Default_Handler, "ax", %progbits
+.type Default_Handler, %function
+.thumb_func
+Default_Handler:
+  b Default_Handler
+```
+
+We are already familiar with the first three lines of this snippet.
+As mentioned before, `Default_Handler` is simply an infinite loop to handle all the interrupts that come after Reset Handler. `Default_Handler:` and `b Default_Handler` create that infinite loop where `Default_Handler` jumps to itself. You can make `Default_Handler` visible to the linker explicitly, with the following line on top:
+
+```asm
+.global Default_Handler
+```
+
+And finally, our minimal startup code is ready!!
+
+```asm
+.syntax unified
+.thumb
+.cpu cortex-m4
+
+.extern main
+.global Reset_Handler
+.global Default_Handler
+
+.section .vector_table, "a", %progbits
+.word stack
+.word Reset_Handler
+.word Default_Handler
+
+.section .text.Reset_Handler, "ax", %progbits
+.type Reset_Handler, %function
+.thumb_func
+Reset_Handler:
+        bl main
+hang:
+        b hang
+
+.section .text.Default_Handler, "ax", %progbits
+.type Default_Handler, %function
+.thumb_func
+Default_Handler:
+        b Default_Handler
+```
+[see minimal-startup.s file](./minimal-startup.s)
+
+
+
+
+
