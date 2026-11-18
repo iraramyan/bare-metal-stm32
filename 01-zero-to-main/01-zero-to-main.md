@@ -215,7 +215,46 @@ You see, we store the initial values of initialized variables in a separate sect
 However, for zero-initialized data, we already know what its initial value should be: zero. So, instead of storing zero-values in Flash, we simply clear the corresponding space in RAM during startup.
 If we stored all those zero-values in Flash, we would unnecessarily waste storage space. Since MCU Flash memory is often limited, we want to avoid that.
 
+To summarize how a full startup code looks like, we will recall what we learned so far:
+
+1. Vector table with its entries in the right order
+2. Copying initialized data
+3. Zeroing uninitialized data
+
+## Writing Full Startup Code
+
+Let's get our hands dirty and write full startup code. At first, I will keep a few things from the minimal file:
+
+```asm
+.syntax unified
+.thumb
+.cpu cortex-m4
+
+.extern main
+.global Reset_Handler
+.global Default_Handler
+
+.section .text.Default_Handler, "ax", %progbits
+.type Default_Handler, %function
+.thumb_func
+Default_Handler:
+        b Default_Handler
+
+.section .text.Reset_Handler, "ax", %progbits
+.type Reset_Handler, %function
+.thumb_func
+Reset_Handler:
+        bl main
+hang:
+        b hang
+```
+
+*Note 1: in startup code, the order of sections doesn't matter.*
+*Note 2: I removed the vector table on purpose, it will be added later*
+
 ### Step 1: Copy initialized data
+
+Initialized data should be copied after reset, before entering `main()`, so write the code inside Reset Handler: after `Reset_Handler` definition and before `bl main`.
 
 Let's understand data copying instructions one by one:
 
@@ -235,29 +274,27 @@ The very first question you might ask: what is `sdata`, `edata`, `sidata`? These
 | edata  | End address of `.data` section in RAM     |
 | sidata | Start address of `.data` section in Flash |
 
-`ldr` in Thumb assembly is the instruction for loading a value. The binary instructions (like `ldr` and `movs`) follow this syntax:
+`ldr` in Thumb assembly is an instruction for loading a value. The instructions follow this general syntax:
 
 **INSTRUCTION (dest), (src)**
 
 So the first 3 lines load a value inside **registers** r0, r1 and r2.
 
-What exactly do they load? You see a `=` next to `sdata` and other symbols. Think of it as taking the exact address of the symbols and loading them into registers. So, for example, if `sdata`, `edata` and `sidata` have addresses `0x0001`, `0x0002`, `0x0003` respectively, registers will look like this:
+What exactly do they load? You see an `=` next to `sdata` and the other symbols. This tells the assembler to load the addresses of these symbols into the registers. So, for example, if `sdata`, `edata`, and `sidata` have addresses `0x20000000`, `0x20000008`, and `0x08000100` respectively, the registers will look like this:
 
 | Register | What it stores | Address of |
 |----------|----------------|------------|
-| r0       | 0x0001         | sdata      |
-| r1       | 0x0002         | edata      | 
-| r2       | 0x0003         | sidata     |
-
+| r0       | 0x20000000     | sdata      |
+| r1       | 0x20000008     | edata      | 
+| r2       | 0x08000100     | sidata     |
 
 Next instruction is `movs r3, #0`. `movs` stores the immediate value `#0` inside the r3 register. So the full table of what the registers hold will look like this:
 
-
 | Register | What it stores | Address of |
 |----------|----------------|------------|
-| r0       | 0x0001         | sdata      |
-| r1       | 0x0002         | edata      | 
-| r2       | 0x0003         | sidata     |
+| r0       | 0x20000000     | sdata      |
+| r1       | 0x20000008     | edata      | 
+| r2       | 0x08000100     | sidata     |
 | r3       | 0              | -          |
 
 So far we have prepared the registers for the copying process.
@@ -269,21 +306,22 @@ LoopCopyData:
   cmp r4, r1
   bcc CopyData
 ```
-This is a bound-checking loop. Before copying, we want to make sure we are not out of memory of the `.data` section.
+This is a boundary-checking loop. Before copying, we want to make sure we haven't reached the end of the `.data` section.
 
-`adds r4, r0, r3` is a ternary instruction. It basically adds values inside registers r0, r3 and stores the result in r4. So we are adding `0x0001` and `0` (`0` is the number of copied words, so far it's 0). So r4 stores how much of the `.data` section in RAM we have occupied so far.
-Then we compare the address we are at with the end of `.data` section using `cmp r4, r1` instruction.  
+`adds r4, r0, r3` is a three-operand instruction. It adds the values inside registers r0 and r3 and stores the result in r4. In other words, we add the starting address of `.data` in RAM to the current offset (r3). The result is the address where the next word will be copied.
+Then we compare this address with the end of the .data section using the `cmp r4, r1` instruction.
 
-`bcc CopyData` instruction checks if we are lower than `edata`. If so, then we can branch to `CopyData` which will (finally) copy our data.
+`bcc CopyData` instruction is an unsigned comparison that checks if we are lower than `edata`. If so, then we can branch to `CopyData` which will (finally) copy data.
+
 And our registers look like this:
 
-| Register | What it stores | Address of              |
-|----------|----------------|-------------------------|
-| r0       | 0x0001         | sdata                   |
-| r1       | 0x0002         | edata                   | 
-| r2       | 0x0003         | sidata                  |
-| r3       | 0              | -                       |
-| r4       | 0x0001         | where we are in `.data` |
+| Register | What it stores | Meaning |
+|----------|----------------|------------|
+| r0       | 0x20000000     | sdata      |
+| r1       | 0x20000008     | edata      | 
+| r2       | 0x08000100     | sidata     |
+| r3       | 0              | Current offset        |
+| r4       | 0x20000000     | Destination address |
 
 ```asm
 CopyData:
@@ -292,18 +330,22 @@ CopyData:
   adds r3, r3, #4
 ```
 
-At first, let's understand what `[r2, r3]` does. It sums values inside r2 and r3, which are the beginning of `.data` in Flash and how many words we have copied so far. Then the reult is stored inside r4 (we are overwriting r4).
-Next instruction `str r4, [r0, r3]` is a little tricky. `str` stores a value into memory. Here that value is the one at the address of `0x0001` (in r4). This value is stored in `.data` in RAM.
-The next instruction simply increments r3 (which is how many words we have copied) by 4, because our word is 4-byte long.
+At first, let's understand what `[r2, r3]` does. It calculates a memory address by adding the values inside r2 and r3. In our case, this is the beginning of initialized data in Flash plus the current offset.
+Then, `ldr r4, [r2, r3]` loads the 32-bit value stored at that memory address into r4.
+Next, `str r4, [r0, r3]` stores the value inside r4 at the memory address calculated by adding r0 and r3. In other words, we copy the word from Flash into RAM.
+The next instruction increments r3 by 4 because a word is 4 bytes long. This moves our offset to the next word.
 
-This is how copying happens. After the first iteration, our register table will look like this:
+Finally, `b LoopCopyData` sends us back to the beginning of the loop, where we check whether there is another word to copy.
 
-| Register | What it stores | Address of              |
-|----------|----------------|-------------------------|
-| r0       | 0x0001         | sdata                   |
-| r1       | 0x0002         | edata                   | 
-| r2       | 0x0003         | sidata                  |
-| r3       | 1              | -                       |
-| r4       | 0x0005         | where we are in `.data` |
+After the first iteration, our register table will look like this:
+
+| Register | What it stores | Meaning |
+|----------|----------------|------------|
+| r0       | 0x20000000     | sdata      |
+| r1       | 0x20000008     | edata      | 
+| r2       | 0x08000100     | sidata     |
+| r3       | 4              | Current offset        |
+| r4       | `Value read from flash`     | Last copied word |
+
 
 
