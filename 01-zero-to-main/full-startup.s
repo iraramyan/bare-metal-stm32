@@ -99,6 +99,7 @@ hang:
 
 .rept 4
 .word 0
+.endr
 
 .rept 5
 .word Default_Handler
