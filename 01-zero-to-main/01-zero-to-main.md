@@ -190,7 +190,7 @@ int main(void) {
 }
 ```
 
-Every variable in this code is global or static. Our program expects them to be at their addresses in RAM with the right values already there. RAM  So our responsibility is to provide that because without startup, RAM contains garbage after reset.
+Every variable in this code is global or static. Our program expects them to be at their addresses in RAM with the right values already there. But after reset, RAM contains garbage, so we cannot be sure if it holds zeros or particular values in places we expect. Hence we want to do that manually, in the startup.
 
 Notice something in the code? All the variables have initial values except for `result`. Variables like `result` are called **uninitialized**, and those that hold initial values are called **initialized**. In fact, "uninitialized" is just a name.The C language guarantees zero-initialization for objects with static storage duration that have no explicit initializer.
 
@@ -252,7 +252,7 @@ hang:
 *Note 1: in startup code, the order of sections doesn't matter.*
 *Note 2: I removed the vector table on purpose, it will be added later*
 
-### Step 1: Copy Initialized Data
+### Step 1: Copying Initialized Data
 
 Initialized data should be copied after reset, before entering `main()`, so write the code inside Reset Handler: after `Reset_Handler` definition and before `bl main`.
 
@@ -348,7 +348,7 @@ After the first iteration, our register table will look like this:
 | r4       | `Value read from flash`     | Last copied word |
 
 
-### Step 2: Zero Uninitialized Data
+### Step 2: Zeroing Uninitialized Data
 
 The process of zeroing data is similar to what we just wrote.
 
@@ -360,5 +360,30 @@ ldr r4, =ebss
 movs r3, #0
 b LoopZeroData
 ```
+
+Just like `sdata` and `edata`, `.bss` has its section start and end symbols too: `sbss` and `ebss`.
+
+*Question for the reader: why doesn't isn't there `sibss`?*
+
+And we are storing their addresses inside r2 and r4 respectively. And inside r3, we store `#0`. But here `#0` is not an offset but a zero that we use to clear RAM with. What's more, we do not have any offset here. Instead, we will increment `sbss` directly.
+Then we jump to the boundary-checking loop, just like before.
+
+```asm
+LoopZeroData:
+  cmp r2, r4
+  bcc ZeroData
+```
+
+Here we are simply checking if we have reached end of the `.bss` section. Then, if not, we jump to the zeroing loop:
+
+```asm
+ZeroData:
+  str r3, [r2]
+  adds r2, r2, #4
+```
+
+What happens is that we store r3 (which holds 0) into RAM. After that we increment `sbss` by word-size.
+
+
 
 
