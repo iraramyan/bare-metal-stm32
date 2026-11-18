@@ -37,7 +37,7 @@ After the reset event is triggered, boot memory is selected and memory is mapped
 
 <img src="./assets/vector.png" width="600">
 
-The very first entry (labeled "reserved" in the manual) is the initial value of the **stack pointer**. The stack grows downward, so this value is the end of RAM: RAM start + RAM size. Why does the MCU read it first? Any function needs a stack to execute, so we provide its address as the first entry. All the following entries are addresses of functions, so the processor wants to know where the stack is to before it can run them. The functions in the vector table are called **handlers**, and as the name suggests, they help with handling events like interrupts or reset. The second entry is called a **Reset Handler**. This is the function that tells the processor exactly what to do after reset, and here the real zero-to-main work starts to happen. We want to provide the code for Reset Handler in our startup file, as well as the vector table in its right order.
+The very first entry (labeled "reserved" in the manual) is the initial value of the **stack pointer**. The stack grows downward, so this value is the end of RAM: RAM start + RAM size. Why does the MCU read it first? Any function needs a stack to execute, so we provide its address as the first entry. All the following entries are addresses of functions, so the processor wants to know where the stack is before it can run them. The functions in the vector table are called **handlers**, and as the name suggests, they help with handling events like interrupts or reset. The second entry is called a **Reset Handler**. This is the function that tells the processor exactly what to do after reset, and here the real zero-to-main work starts to happen. We want to provide the code for Reset Handler in our startup file, as well as the vector table in its right order.
 
 *Note: besides function/handler addresses and the stack pointer, the vector table also contains "reserved" entries. These slots don't point to any handler but still occupy positions, so when writing contents of the vector table in startup code, we must shift everything else.*
 
@@ -192,7 +192,7 @@ int main(void) {
 
 Every variable in this code is global or static. Our program expects them to be at their addresses in RAM with the right values already there. But after reset, RAM contains garbage, so we cannot be sure if it holds zeros or particular values in places we expect. Hence we want to do that manually, in the startup.
 
-Notice something in the code? All the variables have initial values except for `result`. Variables like `result` are called **uninitialized**, and those that hold initial values are called **initialized**. In fact, "uninitialized" is just a name.The C language guarantees zero-initialization for objects with static storage duration that have no explicit initializer.
+Notice something in the code? All the variables have initial values except for `result`. Variables like `result` are called **uninitialized**, and those that hold initial values are called **initialized**. In fact, "uninitialized" is just a name. The C language guarantees zero-initialization for objects with static storage duration that have no explicit initializer.
 
 ### Initialized Data (.data)
 
@@ -335,8 +335,6 @@ Then, `ldr r4, [r2, r3]` loads the 32-bit value stored at that memory address in
 Next, `str r4, [r0, r3]` stores the value inside r4 at the memory address calculated by adding r0 and r3. In other words, we copy the word from Flash into RAM.
 The next instruction increments r3 by 4 because a word is 4 bytes long. This moves our offset to the next word.
 
-Finally, `b LoopCopyData` sends us back to the beginning of the loop, where we check whether there is another word to copy.
-
 After the first iteration, our register table will look like this:
 
 | Register | What it stores | Meaning |
@@ -363,7 +361,7 @@ b LoopZeroData
 
 Just like `sdata` and `edata`, `.bss` has its section start and end symbols too: `sbss` and `ebss`.
 
-*Question for the reader: why doesn't isn't there `sibss`?*
+*Question for the reader: why isn't there `sibss`?*
 
 And we are storing their addresses inside r2 and r4 respectively. And inside r3, we store `#0`. But here `#0` is not an offset but a zero that we use to clear RAM with. What's more, we do not have any offset here. Instead, we will increment the address inside r2 directly.
 Then we jump to the boundary-checking loop, just like before.
