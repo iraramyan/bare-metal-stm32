@@ -23,7 +23,7 @@ Let's understand each one by one.
 
 After reset, the MCU’s boot logic reads the BOOT0 pin (and BOOT1 on some chips) to decide where to boot from. The chip has three options to boot from: Flash memory, SRAM/RAM memory, or System memory (built-in ROM bootloader). Most of the time we choose Flash memory because our code is stored there. Flash memory boot option is selected by default, but you can change it if necessary, using BOOT0/BOOT1 pins. Each memory section has its own address in the chip, and you can see it in the reference manual/datasheet in the memory mapping section.
 
-![memory mapping](./assets/memmap.png)
+<img src="./assets/memmap.png" width="300">
 
 In the diagram above, we see that Flash memory starts at the address `0x08000000`. This is important to note for the next step.
 
