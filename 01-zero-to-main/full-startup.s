@@ -50,60 +50,71 @@ LoopZeroData:
 hang:
   b hang
 
-
-
 .section .vector_table, "a", %progbits
 .word stack
 .word Reset_Handler
 
 .rept 5
 .word Default_Handler
+.endr
 
 .rept 4
 .word 0
+.endr
 
 .rept 2
 .word Default_Handler
+.endr
 
 .word 0
 
 .rept 21
 .word Default_Handler
+.endr
 
 .rept 4
 .word 0
+.endr
 
 .rept 16
 .word Default_Handler
+.endr
 
 .word 0
 
 .rept 3
 .word Default_Handler
+.endr
 
 .rept 4
 .word 0
+.endr
 
 .word Default_Handler
 .word 0
 
 .rept 3
 .word Default_Handler
+.endr
 
 .rept 4
 .word 0
 
 .rept 5
 .word Default_Handler
+.endr
 
 .rept 6
 .word 0
+.endr
 
 .rept 7
 .word Default_Handler
+.endr
 
 .rept 7
 .word 0
+.endr
 
 .word Default_Handler
 .word 0
@@ -111,3 +122,4 @@ hang:
 
 .rept 2
 .word Default_Handler
+.endr
