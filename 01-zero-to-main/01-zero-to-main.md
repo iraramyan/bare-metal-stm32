@@ -172,7 +172,116 @@ Default_Handler:
 ```
 [see minimal-startup.s file](./minimal-startup.s)
 
+## Understanding What Full Startup Code Does
 
 
+
+### Initialized Data (.data)
+
+Initialized variables have their initial values stored in Flash memory. However, Flash memory is non-volatile and is intended for persistent program storage, whereas writable variables need to reside in RAM during execution.
+That's why we copy the initial values from Flash into RAM before entering `main()`.
+We arrange two locations for `.data`:
+1. **LMA (Load Memory Address)** -> where the initial contents are stored, in Flash
+2. **VMA (Virtual Memory Address)** -> where it's supposed to reside during execution, in RAM
+
+In startup code we copy initialized variables from LMA to VMA.
+
+### Uninitialized Data (.bss)
+
+
+
+A question arises: *why don't we put both initialized and uninitialized data inside .data section?*. Technically, you could, by writing a specific startup code and linker script. But there is a smart reason behind why it's not done that way. You see, we store initialized data inside a separate section in Flash memory because we have to copy particular values, and .data inside Flash allows us to have those values so we can copy and initialize them correctly, as our program expects. However, for uninitialized data, we know its value is always zero. So we simply clear or zero its space inside RAM. If we stored zero-values inside Flash memory, it would occupy space. Flash memory of MCUs is quite limited, so it's preferable to avoid clogging it as much as possible.
+
+
+### Step 1: Copy initialized data
+
+Let's understand data copying instructions one by one:
+
+```asm
+ldr r0, =sdata
+ldr r1, =edata
+ldr r2, =sidata
+movs r3, #0
+b LoopCopyData
+```
+
+The very first question you might ask: what is `sdata`, `edata`, `sidata`? These values are unresolved symbols that we will provide in the linker script. Here is what each means:
+
+| Symbol |               Definition                  |
+|--------|-------------------------------------------|
+| sdata  | Start address of `.data` section in RAM   |
+| edata  | End address of `.data` section in RAM     |
+| sidata | Start address of `.data` section in Flash |
+
+`ldr` in Thumb assembly is the instruction for loading a value. The binary instructions (like `ldr` and `movs`) follow this syntax:
+
+**INSTRUCTION (dest), (src)**
+
+So the first 3 lines load a value inside **registers** r0, r1 and r2.
+
+What exactly do they load? You see a `=` next to `sdata` and other symbols. Think of it as taking the exact address of the symbols and loading them into registers. So, for example, if `sdata`, `edata` and `sidata` have addresses `0x0001`, `0x0002`, `0x0003` respectively, registers will look like this:
+
+| Register | What it stores | Address of |
+|----------|----------------|------------|
+| r0       | 0x0001         | sdata      |
+| r1       | 0x0002         | edata      | 
+| r2       | 0x0003         | sidata     |
+
+
+Next instruction is `movs r3, #0`. `movs` stores the immediate value `#0` inside the r3 register. So the full table of what the registers hold will look like this:
+
+
+| Register | What it stores | Address of |
+|----------|----------------|------------|
+| r0       | 0x0001         | sdata      |
+| r1       | 0x0002         | edata      | 
+| r2       | 0x0003         | sidata     |
+| r3       | 0              | -          |
+
+So far we have prepared the registers for the copying process.
+Next, with the `b LoopCopyData` instruction, we jump to the copying loop. Let's write it.
+
+```asm
+LoopCopyData:
+  adds r4, r0, r3
+  cmp r4, r1
+  bcc CopyData
+```
+This is a bound-checking loop. Before copying, we want to make sure we are not out of memory of the `.data` section.
+
+`adds r4, r0, r3` is a ternary instruction. It basically adds values inside registers r0, r3 and stores the result in r4. So we are adding `0x0001` and `0` (`0` is the number of copied words, so far it's 0). So r4 stores how much of the `.data` section in RAM we have occupied so far.
+Then we compare the address we are at with the end of `.data` section using `cmp r4, r1` instruction.  
+
+`bcc CopyData` instruction checks if we are lower than `edata`. If so, then we can branch to `CopyData` which will (finally) copy our data.
+And our registers look like this:
+
+| Register | What it stores | Address of              |
+|----------|----------------|-------------------------|
+| r0       | 0x0001         | sdata                   |
+| r1       | 0x0002         | edata                   | 
+| r2       | 0x0003         | sidata                  |
+| r3       | 0              | -                       |
+| r4       | 0x0001         | where we are in `.data` |
+
+```asm
+CopyData:
+  ldr r4, [r2, r3]
+  str r4, [r0, r3]
+  adds r3, r3, #4
+```
+
+At first, let's understand what `[r2, r3]` does. It sums values inside r2 and r3, which are the beginning of `.data` in Flash and how many words we have copied so far. Then the reult is stored inside r4 (we are overwriting r4).
+Next instruction `str r4, [r0, r3]` is a little tricky. `str` stores a value into memory. Here that value is the one at the address of `0x0001` (in r4). This value is stored in `.data` in RAM.
+The next instruction simply increments r3 (which is how many words we have copied) by 4, because our word is 4-byte long.
+
+This is how copying happens. After the first iteration, our register table will look like this:
+
+| Register | What it stores | Address of              |
+|----------|----------------|-------------------------|
+| r0       | 0x0001         | sdata                   |
+| r1       | 0x0002         | edata                   | 
+| r2       | 0x0003         | sidata                  |
+| r3       | 1              | -                       |
+| r4       | 0x0005         | where we are in `.data` |
 
 
