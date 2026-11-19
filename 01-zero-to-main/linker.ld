@@ -15,7 +15,7 @@ SECTIONS
                 . = ALIGN(4);
                 KEEP(*(.vector_table))
         } >FLASH
-}
+
 
         .text :
         {
@@ -25,6 +25,7 @@ SECTIONS
 
 
         .rodata :
+        {
                 . = ALIGN(4);
                 *(.rodata*)
         } >FLASH 
