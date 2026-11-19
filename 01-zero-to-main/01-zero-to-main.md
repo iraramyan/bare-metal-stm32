@@ -492,9 +492,8 @@ Working with MCUs and Arm systems, the linker produces **ELF** files (Executable
 
 ## Writing Linker Script
 
-For bare metal work, it's important to provide a linker script with the right order of sections:
+For bare-metal work, it's important to provide a linker script with the right order of sections:
 
-0. **Stack pointer** (not a section but must be included first)
 1. **Vector table** > FLASH
 2. **Text** > FLASH
 3. **Rodata** > FLASH
@@ -502,10 +501,121 @@ For bare metal work, it's important to provide a linker script with the right or
 5. **Data** > RAM
 6. **Bss** > RAM
 
-Linker script is written in GNU ld language.
+Linker script is written in a special linker language called GNU ld.
+
+The first thing to do in a linker script is to set the entry point, that is where the execution should begin from. In our case it's `Reset_Handler`.
+
+```ld
+ENTRY(Reset_Handler)
+```
+
+
+The linker itself doesn't know the addresses and lengths of our Flash and RAM. So we must provide both, and leave address calculations to the linker. (To know those values specific to your MCU, see the Reference Manual). Linker will calculate the rest.
+
+```ld
+MEMORY
+{
+	FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 512K
+	RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 128
+}
+```
+
+The syntax is simple:
+
+`NAME (permissions) : ORIGIN = start_address, LENGTH = length`
+
+Permissions in `FLASH` memory are "readable and executable" as Flash memory is non-volatile, whereas `RAM` is volatile memory, so its permissions are "readable, writable and executable".
+
+Then we will calculate the address of the stack using the `RAM` memory that we defined. As we know, stack is the very top address in RAM, so we will calculate it as ORIGIN + LENGTH.
+
+```asm
+stack = ORIGIN(RAM) + LENGTH(RAM);
+```
+
+*Note: every symbol's name in the linker script MUST match with the corresponding name in startup. You can name your sections and variables whatever you want as long as they match in startup and linker script.* 
+
+Now it's time for the most interesting part. We will organize memory in the right order.
+As we learned, first comes the vector table.
+
+```asm
+SECTIONS
+{
+	.vector_table :
+	{
+		. = ALIGN(4);
+		KEEP(*(.vector_table))
+	} >FLASH
+}
+```
+
+First, we write the name of the section we are creating. A `.` means current the location in memory. `ALIGN(4)` means we want to go to the location that is a multiple of 4. We do it because that's how the startup code was written, assuming our addresses are multiples of 4.
+The `KEEP()` tells the linker to not discard this section, even if it's unused. The reason we add this is that the linker can remove sections if they appear to be unused. We don't want it to happen because our program flow depends on it, so we use `KEEP` to prevent it from being removed. 
+An `*` added before the section name is called a **wildcard**. It means we want the linker to search for this name in every object file given, without us having to provide which file contains it.
+The `>` operator specifies which memory region the section should be placed in. For the vector table, we want it to be in Flash memory.
+
+Next, we add the `.text` section.
+
+```asm	
+	.text :
+	{
+		. = ALIGN(4);
+		*(.text*)
+	} >FLASH
+
+```
+
+Use the same syntax for the `.text` section. It also lives in Flash, we also want to start from an address that is a multiple of 4. Here we don't add `KEEP()`. In contrast to vector table, our program doesn't depend on `.text` or any other sections, so we don't add it anymore.
+The `*` after `.text` means we collect and put together every entry that has the name `.text` in it.
+
+`.rodata` will be created the same way:
+
+```asm
+	.rodata :
+		. = ALIGN(4);
+		*(.rodata*)
+	} >FLASH
+```
+
+Now for the `.data` section, we must also provide the value of `sidata`, `sdata` and `edata`, as well as create it in both Flash and RAM.
 
 
 
+```asm
+	.data :
+	{
+		. = ALIGN(4);
+		sdata = .;
+		*(.data*)
+		edata = .;
+		
+	} >RAM AT >FLASH
+
+	sidata = LOADADDR(.data)
+
+```
+
+`sdata = .` sets the `sdata` variable to be our current address, which is the beginning of `.data` section in RAM. Same is done with `edata` after all the variables belonging to `.data` are loaded.
+Next, you see `>RAM AT>FLASH`. The first part (`>RAM`) places the section inside RAM. It determines its VMA. `AT >FLASH` determines its LMA allocates space for its initial contents in Flash.
+
+The next line gets us the address of `sidata`. Why is it outside of the section definition? It's because `LOADADDR()` retrieves the actual load address in Flash, whereas the `.` inside tracks the address in RAM. 
+
+You might ask, *why don't we create two separate sections called `.data` in both memories?* We could theoretically define two separate sections called `.data` in these memories, but that would be problematic becasue linker generally doesn't allow to create sections with identical names. But `>RAM AT>FLASH` solves that problem.
 
 
+Create `.bss` section next:
+
+```asm
+	.bss :
+	{
+		. = ALIGN(4);
+		sbss = .;
+		*(.bss*)
+		*(COMMON)
+		ebss = .;
+	} >RAM
+}
+```
+`.bss` is defined the same way. `COMMON` is a symbol that comes from how compilers handle uninitialized variables historically. Compilers could place such variables into a section called a "COMMON symbol" rather than the `.bss` section. So in the linker script we provide this symbol and tell the linker to place every `COMMON` symbol into the `.bss` section, just in case some uninitialized variables are left out.
+
+And there we go! We finished writing this one, and you can see the [full linker script file](./linker.ld).
 
