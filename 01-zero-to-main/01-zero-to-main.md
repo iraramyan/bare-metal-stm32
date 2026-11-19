@@ -484,9 +484,11 @@ Throughout this chapter I've said "we'll provide this in linker", "that's linker
 1. Relocation
 2. Symbol resolution
 
-**Relocation** means, in simple words, organizing memory. We've talked about sections like `.text`, `.data`, etc. Linker merges these sections together and applies the linker script, which provides the order of these sections in memory. 
+**Relocation** means, in simple words, organizing memory. We've talked about sections like `.text`, `.data`, etc. Linker merges these sections together and assigns final addresses to them.
 
 Besides relocation, the linker does **symbol resolution**. It matches every reference to a function or a variable (e.g. `stack`, `Reset_Handler`, `main` and so on). 
+
+*Note: stack is a symbol provided by the linker itself.*
 
 Working with MCUs and Arm systems, the linker produces **ELF** files (Executable and Linkable Format). But the chip itself cannot use ELF, we must convert it to `.bin` or `.hex`.
 
@@ -501,7 +503,7 @@ For bare-metal work, it's important to provide a linker script with the right or
 5. **Data** > RAM
 6. **Bss** > RAM
 
-Linker script is written in a special linker language called GNU ld.
+Linker script is written in a special linker language called **GNU ld's linker script language**.
 
 The first thing to do in a linker script is to set the entry point, that is where the execution should begin from. In our case it's `Reset_Handler`.
 
@@ -524,7 +526,7 @@ The syntax is simple:
 
 `NAME (permissions) : ORIGIN = start_address, LENGTH = length`
 
-Permissions in `FLASH` memory are "readable and executable" as Flash memory is non-volatile, whereas `RAM` is volatile memory, so its permissions are "readable, writable and executable".
+The `rx`, `rwx` are not ordinary permissions: instead, they are hints to the linker that the Flash memory contents aren't written at runtime, meanwhile RAM must be writable.
 
 Then we will calculate the address of the stack using the `RAM` memory that we defined. As we know, stack is the very top address in RAM, so we will calculate it as ORIGIN + LENGTH.
 
@@ -545,11 +547,10 @@ SECTIONS
 		. = ALIGN(4);
 		KEEP(*(.vector_table))
 	} >FLASH
-}
 ```
 
-First, we write the name of the section we are creating. A `.` means current the location in memory. `ALIGN(4)` means we want to go to the location that is a multiple of 4. We do it because that's how the startup code was written, assuming our addresses are multiples of 4.
-The `KEEP()` tells the linker to not discard this section, even if it's unused. The reason we add this is that the linker can remove sections if they appear to be unused. We don't want it to happen because our program flow depends on it, so we use `KEEP` to prevent it from being removed. 
+First, we write the name of the section we are creating. A `.` means the current location in memory. `ALIGN(4)` means we want to go to the location that is a multiple of 4. We do it because that's how the startup code was written, assuming our addresses are multiples of 4.
+The `KEEP()` tells the linker to not discard this section, even if it's unused. The reason we add this is that the linker can discard sections if they appear to be unused. We don't want that to happen because our program flow depends on the vector table, so we use `KEEP` to prevent it from being removed. 
 An `*` added before the section name is called a **wildcard**. It means we want the linker to search for this name in every object file given, without us having to provide which file contains it.
 The `>` operator specifies which memory region the section should be placed in. For the vector table, we want it to be in Flash memory.
 
@@ -564,13 +565,15 @@ Next, we add the `.text` section.
 
 ```
 
-Use the same syntax for the `.text` section. It also lives in Flash, we also want to start from an address that is a multiple of 4. Here we don't add `KEEP()`. In contrast to vector table, our program doesn't depend on `.text` or any other sections, so we don't add it anymore.
+Use the same syntax for the `.text` section. It also lives in Flash, and we also want to start from an address that is a multiple of 4. But notice that here we don't add `KEEP()`. The reason is that `.text` is reachable from the entry point, so the linker sees it's used. But vector table is an odd one because nothing in the code references it, so the linker can throw it away, assuming it's dead code.
+
 The `*` after `.text` means we collect and put together every entry that has the name `.text` in it.
 
 `.rodata` will be created the same way:
 
 ```ld
 	.rodata :
+	{
 		. = ALIGN(4);
 		*(.rodata*)
 	} >FLASH
@@ -595,12 +598,9 @@ Now for the `.data` section, we must also provide the value of `sidata`, `sdata`
 ```
 
 `sdata = .` sets the `sdata` variable to be our current address, which is the beginning of `.data` section in RAM. Same is done with `edata` after all the variables belonging to `.data` are loaded.
-Next, you see `>RAM AT>FLASH`. The first part (`>RAM`) places the section inside RAM. It determines its VMA. `AT >FLASH` determines its LMA allocates space for its initial contents in Flash.
+Next, you see `>RAM AT>FLASH`. The first part (`>RAM`) places the section inside the RAM, determining its VMA. `AT >FLASH` determines its LMA and allocates space for the initial contents in Flash.
 
-The next line gets us the address of `sidata`. Why is it outside of the section definition? It's because `LOADADDR()` retrieves the actual load address in Flash, whereas the `.` inside tracks the address in RAM. 
-
-You might ask, *why don't we create two separate sections called `.data` in both memories?* We could theoretically define two separate sections called `.data` in these memories, but that would be problematic becasue linker generally doesn't allow to create sections with identical names. But `>RAM AT>FLASH` solves that problem.
-
+The next line gets us the address of `sidata`. Why don't we derive the address of `sidata` using `.`, inside the block? It's because `LOADADDR()` retrieves the actual load address in Flash, whereas the `.` inside tracks the address in RAM. 
 
 Create `.bss` section next:
 
@@ -617,5 +617,4 @@ Create `.bss` section next:
 ```
 `.bss` is defined the same way. `COMMON` is a symbol that comes from how compilers handle uninitialized variables historically. Compilers could place such variables into a section called a "COMMON symbol" rather than the `.bss` section. So in the linker script we provide this symbol and tell the linker to place every `COMMON` symbol into the `.bss` section, just in case some uninitialized variables are left out.
 
-And there we go! We finished writing this one, and you can see the [full linker script file](./linker.ld).
-
+That's the whole linker script. You the full linker script is available in [linker.ld](./linker.ld).
