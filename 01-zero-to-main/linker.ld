@@ -3,7 +3,7 @@ ENTRY(Reset_Handler)
 MEMORY
 {
         FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 512K
-        RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 128
+        RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
 }
 
 stack = ORIGIN(RAM) + LENGTH(RAM);
@@ -40,7 +40,7 @@ SECTIONS
                 
         } >RAM AT>FLASH
 
-        sidata = LOADADDR(.data)
+        sidata = LOADADDR(.data);
 
 
         .bss :
