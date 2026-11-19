@@ -9,6 +9,8 @@ Learning embedded systems requires a solid understanding of how microcontrollers
 Before we start, I want you to understand the difference between building the code vs runtime. As you may already know, you have complete control over the chip. It will do what you tell it to (assuming no RTOS). But the MCU does not know any programming language: it only understands a sequence of bits and interprets it in a specific way. Your responsibility is to provide the right sequence of those bits. But how do you do that? This is what the **building process** defines. It's the whole process of writing, collecting and organizing code (compiling, assembling, linking) to get the right sequence of bits called **machine code** that you will feed your MCU. The process of the MCU executing that code is called **runtime**.
 In this chapter we will focus on building process and understand how the chip interprets our machine code during runtime.
 
+![Source to binary diagram](./assets/srctobin.webp)
+
 ## How to provide the right sequence of bits?
 
 To answer that question we want to understand the processor of the chip. Many MCUs, including STM32, use Arm Cortex-M processor [see Cortex-M guide](https://community.arm.com/cfs-file/__key/telligent-evolution-components-attachments/01-2142-00-00-00-00-52-96/White-Paper-_2D00_-Cortex_2D00_M-for-Beginners-_2D00_-2016-_2800_final-v3_2900_.pdf). There are things the processor expects to happen and interprets the bits accordingly. Those "things" can be listed:
@@ -27,9 +29,15 @@ After reset, the MCU’s boot logic reads the BOOT0 pin (and BOOT1 on some chips
 
 In the diagram above, we see that Flash memory starts at the address `0x08000000`. This is important to note for the next step.
 
+And here's a general memory map picture for STM32 chips.
+
+![Memory map general](./assets/simple-map.png)
+
 ### Step 2: Memory mapping
 
 At reset, the core reads two words from the very start of the address space: the word at `0x00000000` is loaded into the stack pointer, and the word at `0x00000004` is loaded into the program counter (the Reset Handler). The MCU *aliases* the selected boot memory to address 0, so with Flash selected, address `0x00000000` shows the same content as `0x08000000`. That’s why we place our code at Flash’s real address, `0x08000000`, while the processor starts reading from 0.
+
+![How memory aliasing happens](./assets/aliasing.png)
 
 ### Step 3: Vector table
 
@@ -38,6 +46,8 @@ After the reset event is triggered, boot memory is selected and memory is mapped
 <img src="./assets/vector.png" width="600">
 
 The very first entry (labeled "reserved" in the manual) is the initial value of the **stack pointer**. The stack grows downward, so this value is the end of RAM: RAM start + RAM size. Why does the MCU read it first? Any function needs a stack to execute, so we provide its address as the first entry. All the following entries are addresses of functions, so the processor wants to know where the stack is before it can run them. The functions in the vector table are called **handlers**, and as the name suggests, they help with handling events like interrupts or reset. The second entry is called a **Reset Handler**. This is the function that tells the processor exactly what to do after reset, and here the real zero-to-main work starts to happen. We want to provide the code for Reset Handler in our startup file, as well as the vector table in its right order.
+
+![Vector table](./assets/vector.webp)
 
 *Note: besides function/handler addresses and the stack pointer, the vector table also contains "reserved" entries. These slots don't point to any handler but still occupy positions, so when writing contents of the vector table in startup code, we must shift everything else.*
 
@@ -273,6 +283,8 @@ The very first question you might ask: what is `sdata`, `edata`, `sidata`? These
 | sdata  | Start address of `.data` section in RAM   |
 | edata  | End address of `.data` section in RAM     |
 | sidata | Start address of `.data` section in Flash |
+
+![Memory](./assets/memory.png)
 
 `ldr` in Thumb assembly is an instruction for loading a value. The instructions follow this general syntax:
 
