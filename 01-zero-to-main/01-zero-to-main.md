@@ -9,6 +9,8 @@ Learning embedded systems requires a solid understanding of how microcontrollers
 Before we start, I want you to understand the difference between building the code vs runtime. As you may already know, you have complete control over the chip. It will do what you tell it to (assuming no RTOS). But the MCU does not know any programming language: it only understands a sequence of bits and interprets it in a specific way. Your responsibility is to provide the right sequence of those bits. But how do you do that? This is what the **building process** defines. It's the whole process of writing, collecting and organizing code (compiling, assembling, linking) to get the right sequence of bits called **machine code** that you will feed your MCU. The process of the MCU executing that code is called **runtime**.
 In this chapter we will focus on building process and understand how the chip interprets our machine code during runtime.
 
+<img src="./assets/srctobin.webp" width="600">
+
 ## How to provide the right sequence of bits?
 
 To answer that question we want to understand the processor of the chip. Many MCUs, including STM32, use Arm Cortex-M processor [see Cortex-M guide](https://community.arm.com/cfs-file/__key/telligent-evolution-components-attachments/01-2142-00-00-00-00-52-96/White-Paper-_2D00_-Cortex_2D00_M-for-Beginners-_2D00_-2016-_2800_final-v3_2900_.pdf). There are things the processor expects to happen and interprets the bits accordingly. Those "things" can be listed:
@@ -23,21 +25,29 @@ Let's understand each one by one.
 
 After reset, the MCU’s boot logic reads the BOOT0 pin (and BOOT1 on some chips) to decide where to boot from. The chip has three options to boot from: Flash memory, SRAM/RAM memory, or System memory (built-in ROM bootloader). Most of the time we choose Flash memory because our code is stored there. Flash memory boot option is selected by default, but you can change it if necessary, using BOOT0/BOOT1 pins. Each memory section has its own address in the chip, and you can see it in the reference manual/datasheet in the memory mapping section.
 
-<img src="./assets/memmap.png" width="450">
+<img src="./assets/memmap.png" width="370">
 
 In the diagram above, we see that Flash memory starts at the address `0x08000000`. This is important to note for the next step.
+
+And here's a general memory map picture for STM32 chips.
+
+<img src="./assets/simple-map.png" width="500">
 
 ### Step 2: Memory mapping
 
 At reset, the core reads two words from the very start of the address space: the word at `0x00000000` is loaded into the stack pointer, and the word at `0x00000004` is loaded into the program counter (the Reset Handler). The MCU *aliases* the selected boot memory to address 0, so with Flash selected, address `0x00000000` shows the same content as `0x08000000`. That’s why we place our code at Flash’s real address, `0x08000000`, while the processor starts reading from 0.
 
+<img src="./assets/aliasing.png" width="450">
+
 ### Step 3: Vector table
 
 After the reset event is triggered, boot memory is selected and memory is mapped to 0, the processor looks for the vector table, which should be the first thing in memory. What is a vector table? Think of it like your MCU's phonebook. It keeps entries needed for executing code. In the manual each entry is a row with a title and its address, but in memory it's just an array of 32-bit words which the processor knows how to interpret. You can see the vector table of your chip and its entries in the Reference Manual.
 
-<img src="./assets/vector.png" width="600">
+<img src="./assets/vector.png" width="500">
 
 The very first entry (labeled "reserved" in the manual) is the initial value of the **stack pointer**. The stack grows downward, so this value is the end of RAM: RAM start + RAM size. Why does the MCU read it first? Any function needs a stack to execute, so we provide its address as the first entry. All the following entries are addresses of functions, so the processor wants to know where the stack is before it can run them. The functions in the vector table are called **handlers**, and as the name suggests, they help with handling events like interrupts or reset. The second entry is called a **Reset Handler**. This is the function that tells the processor exactly what to do after reset, and here the real zero-to-main work starts to happen. We want to provide the code for Reset Handler in our startup file, as well as the vector table in its right order.
+
+<img src="./assets/vector.webp" width="400">
 
 *Note: besides function/handler addresses and the stack pointer, the vector table also contains "reserved" entries. These slots don't point to any handler but still occupy positions, so when writing contents of the vector table in startup code, we must shift everything else.*
 
@@ -274,6 +284,8 @@ The very first question you might ask: what is `sdata`, `edata`, `sidata`? These
 | edata  | End address of `.data` section in RAM     |
 | sidata | Start address of `.data` section in Flash |
 
+<img src="./assets/memory.png" width="500">
+
 `ldr` in Thumb assembly is an instruction for loading a value. The instructions follow this general syntax:
 
 **INSTRUCTION (dest), (src)**
@@ -465,7 +477,32 @@ So let's use it to rewrite the vector table.
 
 Now our processor will handle every interrupt with an infinite loop instead of interpreting random bytes as handler addresses (yay :D). [See the full startup code](./full-startup.s)
 
+## Understanding Linking
 
+Throughout this chapter I've said "we'll provide this in linker", "that's linker's job", and so on quite often. In this section we will understand what linker actually does. Linker has two main jobs:
+
+1. Relocation
+2. Symbol resolution
+
+**Relocation** means, in simple words, organizing memory. We've talked about sections like `.text`, `.data`, etc. Linker merges these sections together and applies the linker script, which provides the order of these sections in memory. 
+
+Besides relocation, the linker does **symbol resolution**. It matches every reference to a function or a variable (e.g. `stack`, `Reset_Handler`, `main` and so on). 
+
+Working with MCUs and Arm systems, the linker produces **ELF** files (Executable and Linkable Format). But the chip itself cannot use ELF, we must convert it to `.bin` or `.hex`.
+
+## Writing Linker Script
+
+For bare metal work, it's important to provide a linker script with the right order of sections:
+
+0. **Stack pointer** (not a section but must be included first)
+1. **Vector table** > FLASH
+2. **Text** > FLASH
+3. **Rodata** > FLASH
+4. **Data** > FLASH
+5. **Data** > RAM
+6. **Bss** > RAM
+
+Linker script is written in GNU ld language.
 
 
 
