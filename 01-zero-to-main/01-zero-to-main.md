@@ -1,12 +1,12 @@
 # Chapter 1: Zero-to-Main
 
-Learning embedded systems requires a solid understanding of how microcontrollers work under the hood. Skills like writing your own startup code and linker script become very handy and even necessary the more complex and specific your projects get. And to obtain these skills, it is crucial to understand what your MCU does before executing `main()`. In this chapter we will delve into the **zero to main** process, read the reference manual, and write our own startup code and linker script. By the end of this chapter you should understand why your MCU works the way it does and write startup codes and linker scripts specific to your projects.
+Learning embedded systems requires a solid understanding of how microcontrollers work under the hood. Skills like writing your own startup code and linker script become very handy and even necessary the more complex and specific your projects get. And to obtain these skills, it is crucial to understand what your MCU does before executing `main()`. In this chapter we will delve into the **zero to main** process, read the reference manual, and write our own startup code and linker script. By the end of this chapter you should understand why your MCU works the way it does and write startup code and linker scripts specific to your projects.
 
 *Note: I will be using STM32F411CEU6 (Black Pill), but you can use any STM32 chip and its corresponding manual/datasheet.*
 
 ## Building vs Running
 
-Before we start, I want you to understand the difference between building the code vs runtime. As you may already know, you have complete control over the chip. It will do what you tell it to (assuming no RTOS). But the MCU does not know any programming language: it only understands a sequence of bits and interprets it in a specific way. Your responsibility is to provide the right sequence of those bits. But how do you do that? This is what the **building process** defines. It's the whole process of writing, collecting and organizing code (compiling, assembling, linking) to get the right sequence of bits called **machine code** that you will feed your MCU. The process of the MCU executing that code is called **runtime**.
+Before we start, I want you to understand the difference between building the code vs runtime. As you may already know, you have complete control over the chip. It will do what you tell it to. But the MCU does not know any programming language: it only understands a sequence of bits and interprets it in a specific way. Your responsibility is to provide the right sequence of those bits. But how do you do that? This is what the **building process** defines. It's the whole process of writing, collecting and organizing code (compiling, assembling, linking) to get the right sequence of bits called **machine code** that you will feed your MCU. The process of the MCU executing that code is called **runtime**.
 In this chapter we will focus on building process and understand how the chip interprets our machine code during runtime.
 
 <img src="./assets/srctobin.webp" width="600">
@@ -347,17 +347,6 @@ Then, `ldr r4, [r2, r3]` loads the 32-bit value stored at that memory address in
 Next, `str r4, [r0, r3]` stores the value inside r4 at the memory address calculated by adding r0 and r3. In other words, we copy the word from Flash into RAM.
 The next instruction increments r3 by 4 because a word is 4 bytes long. This moves our offset to the next word.
 
-After the first iteration, our register table will look like this:
-
-| Register | What it stores | Meaning |
-|----------|----------------|------------|
-| r0       | 0x20000000     | sdata      |
-| r1       | 0x20000008     | edata      | 
-| r2       | 0x08000100     | sidata     |
-| r3       | 4              | Current offset        |
-| r4       | `Value read from flash`     | Last copied word |
-
-
 ### Step 2: Zeroing Uninitialized Data
 
 The process of zeroing data is similar to what we just wrote.
@@ -488,7 +477,7 @@ Throughout this chapter I've said "we'll provide this in linker", "that's linker
 
 Besides relocation, the linker does **symbol resolution**. It matches every reference to a function or a variable (e.g. `stack`, `Reset_Handler`, `main` and so on). 
 
-Working with MCUs and Arm systems, the linker produces **ELF** files (Executable and Linkable Format). But the chip itself cannot use ELF, we must convert it to `.bin` or `.hex`.
+Working with MCUs and Arm systems, the linker produces **ELF** files (Executable and Linkable Format). But the chip itself cannot use ELF, so it's usually converted it to `.bin` or `.hex`.
 
 ## Writing Linker Script
 
