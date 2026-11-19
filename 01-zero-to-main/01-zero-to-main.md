@@ -528,7 +528,7 @@ Permissions in `FLASH` memory are "readable and executable" as Flash memory is n
 
 Then we will calculate the address of the stack using the `RAM` memory that we defined. As we know, stack is the very top address in RAM, so we will calculate it as ORIGIN + LENGTH.
 
-```asm
+```ld
 stack = ORIGIN(RAM) + LENGTH(RAM);
 ```
 
