@@ -31,13 +31,13 @@ In the diagram above, we see that Flash memory starts at the address `0x08000000
 
 And here's a general memory map picture for STM32 chips.
 
-<img src="./assets/simple-map.png" width="600">
+<img src="./assets/simple-map.png" width="450">
 
 ### Step 2: Memory mapping
 
 At reset, the core reads two words from the very start of the address space: the word at `0x00000000` is loaded into the stack pointer, and the word at `0x00000004` is loaded into the program counter (the Reset Handler). The MCU *aliases* the selected boot memory to address 0, so with Flash selected, address `0x00000000` shows the same content as `0x08000000`. That’s why we place our code at Flash’s real address, `0x08000000`, while the processor starts reading from 0.
 
-<img src="./assets/aliasing.png" width="600">
+<img src="./assets/aliasing.png" width="450">
 
 ### Step 3: Vector table
 
