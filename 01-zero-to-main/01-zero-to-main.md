@@ -537,7 +537,7 @@ stack = ORIGIN(RAM) + LENGTH(RAM);
 Now it's time for the most interesting part. We will organize memory in the right order.
 As we learned, first comes the vector table.
 
-```asm
+```ld
 SECTIONS
 {
 	.vector_table :
@@ -555,7 +555,7 @@ The `>` operator specifies which memory region the section should be placed in. 
 
 Next, we add the `.text` section.
 
-```asm	
+```ld	
 	.text :
 	{
 		. = ALIGN(4);
@@ -569,7 +569,7 @@ The `*` after `.text` means we collect and put together every entry that has the
 
 `.rodata` will be created the same way:
 
-```asm
+```ld
 	.rodata :
 		. = ALIGN(4);
 		*(.rodata*)
@@ -580,7 +580,7 @@ Now for the `.data` section, we must also provide the value of `sidata`, `sdata`
 
 
 
-```asm
+```ld
 	.data :
 	{
 		. = ALIGN(4);
@@ -604,7 +604,7 @@ You might ask, *why don't we create two separate sections called `.data` in both
 
 Create `.bss` section next:
 
-```asm
+```ld
 	.bss :
 	{
 		. = ALIGN(4);
