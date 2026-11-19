@@ -9,7 +9,7 @@ Learning embedded systems requires a solid understanding of how microcontrollers
 Before we start, I want you to understand the difference between building the code vs runtime. As you may already know, you have complete control over the chip. It will do what you tell it to (assuming no RTOS). But the MCU does not know any programming language: it only understands a sequence of bits and interprets it in a specific way. Your responsibility is to provide the right sequence of those bits. But how do you do that? This is what the **building process** defines. It's the whole process of writing, collecting and organizing code (compiling, assembling, linking) to get the right sequence of bits called **machine code** that you will feed your MCU. The process of the MCU executing that code is called **runtime**.
 In this chapter we will focus on building process and understand how the chip interprets our machine code during runtime.
 
-<img src="./assets/srctobin.webp" width="300">
+<img src="./assets/srctobin.webp" width="600">
 
 ## How to provide the right sequence of bits?
 
@@ -31,13 +31,13 @@ In the diagram above, we see that Flash memory starts at the address `0x08000000
 
 And here's a general memory map picture for STM32 chips.
 
-<img src="./assets/simple-map.png" width="450">
+<img src="./assets/simple-map.png" width="600">
 
 ### Step 2: Memory mapping
 
 At reset, the core reads two words from the very start of the address space: the word at `0x00000000` is loaded into the stack pointer, and the word at `0x00000004` is loaded into the program counter (the Reset Handler). The MCU *aliases* the selected boot memory to address 0, so with Flash selected, address `0x00000000` shows the same content as `0x08000000`. That’s why we place our code at Flash’s real address, `0x08000000`, while the processor starts reading from 0.
 
-![How memory aliasing happens](./assets/aliasing.png)
+<img src="./assets/aliasing.png" width="600">
 
 ### Step 3: Vector table
 
