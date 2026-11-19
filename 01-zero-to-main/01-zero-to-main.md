@@ -477,7 +477,32 @@ So let's use it to rewrite the vector table.
 
 Now our processor will handle every interrupt with an infinite loop instead of interpreting random bytes as handler addresses (yay :D). [See the full startup code](./full-startup.s)
 
+## Understanding Linking
 
+Throughout this chapter I've said "we'll provide this in linker", "that's linker's job", and so on quite often. In this section we will understand what linker actually does. Linker has two main jobs:
+
+1. Relocation
+2. Symbol resolution
+
+**Relocation** means, in simple words, organizing memory. We've talked about sections like `.text`, `.data`, etc. Linker merges these sections together and applies the linker script, which provides the order of these sections in memory. 
+
+Besides relocation, the linker does **symbol resolution**. It matches every reference to a function or a variable (e.g. `stack`, `Reset_Handler`, `main` and so on). 
+
+Working with MCUs and Arm systems, the linker produces **ELF** files (Executable and Linkable Format). But the chip itself cannot use ELF, we must convert it to `.bin` or `.hex`.
+
+## Writing Linker Script
+
+For bare metal work, it's important to provide a linker script with the right order of sections:
+
+0. **Stack pointer** (not a section but must be included first)
+1. **Vector table** > FLASH
+2. **Text** > FLASH
+3. **Rodata** > FLASH
+4. **Data** > FLASH
+5. **Data** > RAM
+6. **Bss** > RAM
+
+Linker script is written in GNU ld language.
 
 
 
