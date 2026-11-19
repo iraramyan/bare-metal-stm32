@@ -9,7 +9,7 @@ Learning embedded systems requires a solid understanding of how microcontrollers
 Before we start, I want you to understand the difference between building the code vs runtime. As you may already know, you have complete control over the chip. It will do what you tell it to (assuming no RTOS). But the MCU does not know any programming language: it only understands a sequence of bits and interprets it in a specific way. Your responsibility is to provide the right sequence of those bits. But how do you do that? This is what the **building process** defines. It's the whole process of writing, collecting and organizing code (compiling, assembling, linking) to get the right sequence of bits called **machine code** that you will feed your MCU. The process of the MCU executing that code is called **runtime**.
 In this chapter we will focus on building process and understand how the chip interprets our machine code during runtime.
 
-![Source to binary diagram](./assets/srctobin.webp)
+<img src="./assets/srctobin.webp" width="300">
 
 ## How to provide the right sequence of bits?
 
@@ -31,7 +31,7 @@ In the diagram above, we see that Flash memory starts at the address `0x08000000
 
 And here's a general memory map picture for STM32 chips.
 
-![Memory map general](./assets/simple-map.png)
+<img src="./assets/simple-map.png" width="450">
 
 ### Step 2: Memory mapping
 
@@ -47,7 +47,7 @@ After the reset event is triggered, boot memory is selected and memory is mapped
 
 The very first entry (labeled "reserved" in the manual) is the initial value of the **stack pointer**. The stack grows downward, so this value is the end of RAM: RAM start + RAM size. Why does the MCU read it first? Any function needs a stack to execute, so we provide its address as the first entry. All the following entries are addresses of functions, so the processor wants to know where the stack is before it can run them. The functions in the vector table are called **handlers**, and as the name suggests, they help with handling events like interrupts or reset. The second entry is called a **Reset Handler**. This is the function that tells the processor exactly what to do after reset, and here the real zero-to-main work starts to happen. We want to provide the code for Reset Handler in our startup file, as well as the vector table in its right order.
 
-![Vector table](./assets/vector.webp)
+<img src="./assets/vector.webp" width="400">
 
 *Note: besides function/handler addresses and the stack pointer, the vector table also contains "reserved" entries. These slots don't point to any handler but still occupy positions, so when writing contents of the vector table in startup code, we must shift everything else.*
 
@@ -284,7 +284,7 @@ The very first question you might ask: what is `sdata`, `edata`, `sidata`? These
 | edata  | End address of `.data` section in RAM     |
 | sidata | Start address of `.data` section in Flash |
 
-![Memory](./assets/memory.png)
+<img src="./assets/memory.png" width="400">
 
 `ldr` in Thumb assembly is an instruction for loading a value. The instructions follow this general syntax:
 
