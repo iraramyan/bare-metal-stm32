@@ -504,7 +504,7 @@ The linker itself doesn't know the addresses and lengths of our Flash and RAM. S
 MEMORY
 {
 	FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 512K
-	RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 128
+	RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
 }
 ```
 
@@ -553,7 +553,7 @@ Next, we add the `.text` section.
 
 Use the same syntax for the `.text` section. It also lives in Flash, and we also want to start from an address that is a multiple of 4. But notice that here we don't add `KEEP()`. The reason is that `.text` is reachable from the entry point, so the linker sees it's used. But vector table is an odd one because nothing in the code references it, so the linker can throw it away, assuming it's dead code.
 
-The `*` after `.text` means we collect and put together every entry that has the name `.text` in it.
+The `*` after `.text` means we collect and put together every section whose name starts with `.text`.
 
 `.rodata` will be created the same way:
 
@@ -580,11 +580,11 @@ Now for the `.data` section, we must also provide the value of `sidata`, `sdata`
 		
 	} >RAM AT >FLASH
 
-	sidata = LOADADDR(.data)
+	sidata = LOADADDR(.data);
 
 ```
 
-`sdata = .` sets the `sdata` variable to be our current address, which is the beginning of `.data` section in RAM. Same is done with `edata` after all the variables belonging to `.data` are loaded.
+`sdata = .` sets the `sdata` variable to be our current address, which is the beginning of `.data` section in RAM. Same is done with `.edata` after all the variables belonging to `.data` are loaded.
 Notice we align before `.edata`. We do it because the startup code assumes all the addresses are multiples of 4.
 
 Next, you see `>RAM AT>FLASH`. The first part (`>RAM`) places the section inside the RAM, determining its VMA. `AT >FLASH` determines its LMA and allocates space for the initial contents in Flash.
@@ -605,6 +605,6 @@ Create `.bss` section next:
 	} >RAM
 }
 ```
-`.bss` is defined the same way. `COMMON` is a special section same that comes from how compilers handle uninitialized variables historically. Old compilers could place such variables into a section called "COMMON" rather than the `.bss` section. Even though modern compilers place all the uninitialized data inside `.bss`, we still add this line into the script as a safety net.
+`.bss` is defined the same way. `COMMON` is a special section name that comes from how compilers historically handled uninitialized variables. Old compilers could place such variables into a section called "COMMON" rather than the `.bss` section. Even though modern compilers place all the uninitialized data inside `.bss`, we still add this line into the script as a safety net.
 
 That's the whole linker script. The full linker script is available in [linker.ld](./linker.ld).
