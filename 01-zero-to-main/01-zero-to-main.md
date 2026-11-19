@@ -437,7 +437,7 @@ hang:
 *Note: I changed the order of chunks so that it has the right logical flow.*
 
 Now I want us to return to the vector table we temporarily abandoned. As we said, it contains roughly 100 entries, which the processor interprets as addresses for interrupt handlers. If an interrupt fires and we don't have the entry defined for it, it will interpret bytes that happen to reside at that position in memory as a handler address. Since we don't discuss interrupts in this chapter, we will replace every interrupt with a `Default_Handler`. Also consider the "reserved" entries that we should not ignore. We will place a `0` in their slots.
-Introducing a very handy instruction called `.rept N`. This instruction repeats the line of code followed by it. For example:
+Introducing a very handy instruction called `.rept N`. This instruction repeats the line of code followed by it until `.endr`. For example:
 ```asm
 .rept 3
 .word Default_Handler
@@ -488,8 +488,6 @@ Throughout this chapter I've said "we'll provide this in linker", "that's linker
 
 Besides relocation, the linker does **symbol resolution**. It matches every reference to a function or a variable (e.g. `stack`, `Reset_Handler`, `main` and so on). 
 
-*Note: stack is a symbol provided by the linker itself.*
-
 Working with MCUs and Arm systems, the linker produces **ELF** files (Executable and Linkable Format). But the chip itself cannot use ELF, we must convert it to `.bin` or `.hex`.
 
 ## Writing Linker Script
@@ -505,12 +503,11 @@ For bare-metal work, it's important to provide a linker script with the right or
 
 Linker script is written in a special linker language called **GNU ld's linker script language**.
 
-The first thing to do in a linker script is to set the entry point, that is where the execution should begin from. In our case it's `Reset_Handler`.
+The first thing to do in a linker script is to set the entry point. This matters for debuggers or loaders.
 
 ```ld
 ENTRY(Reset_Handler)
 ```
-
 
 The linker itself doesn't know the addresses and lengths of our Flash and RAM. So we must provide both, and leave address calculations to the linker. (To know those values specific to your MCU, see the Reference Manual). Linker will calculate the rest.
 
@@ -550,7 +547,7 @@ SECTIONS
 ```
 
 First, we write the name of the section we are creating. A `.` means the current location in memory. `ALIGN(4)` means we want to go to the location that is a multiple of 4. We do it because that's how the startup code was written, assuming our addresses are multiples of 4.
-The `KEEP()` tells the linker to not discard this section, even if it's unused. The reason we add this is that the linker can discard sections if they appear to be unused. We don't want that to happen because our program flow depends on the vector table, so we use `KEEP` to prevent it from being removed. 
+The `KEEP()` tells the linker to not discard this section, even if it's unused. The reason we add this is that the linker can discard sections if they appear to be unused (when **--gc-sections** is on). We don't want that to happen because our program flow depends on the vector table, so we use `KEEP` to prevent it from being removed. 
 An `*` added before the section name is called a **wildcard**. It means we want the linker to search for this name in every object file given, without us having to provide which file contains it.
 The `>` operator specifies which memory region the section should be placed in. For the vector table, we want it to be in Flash memory.
 
@@ -589,6 +586,7 @@ Now for the `.data` section, we must also provide the value of `sidata`, `sdata`
 		. = ALIGN(4);
 		sdata = .;
 		*(.data*)
+		. = ALIGN(4);
 		edata = .;
 		
 	} >RAM AT >FLASH
@@ -598,6 +596,8 @@ Now for the `.data` section, we must also provide the value of `sidata`, `sdata`
 ```
 
 `sdata = .` sets the `sdata` variable to be our current address, which is the beginning of `.data` section in RAM. Same is done with `edata` after all the variables belonging to `.data` are loaded.
+Notice we align before `.edata`. We do it because the startup code assumes all the addresses are multiples of 4.
+
 Next, you see `>RAM AT>FLASH`. The first part (`>RAM`) places the section inside the RAM, determining its VMA. `AT >FLASH` determines its LMA and allocates space for the initial contents in Flash.
 
 The next line gets us the address of `sidata`. Why don't we derive the address of `sidata` using `.`, inside the block? It's because `LOADADDR()` retrieves the actual load address in Flash, whereas the `.` inside tracks the address in RAM. 
@@ -611,10 +611,11 @@ Create `.bss` section next:
 		sbss = .;
 		*(.bss*)
 		*(COMMON)
+		. = ALIGN(4);
 		ebss = .;
 	} >RAM
 }
 ```
-`.bss` is defined the same way. `COMMON` is a symbol that comes from how compilers handle uninitialized variables historically. Compilers could place such variables into a section called a "COMMON symbol" rather than the `.bss` section. So in the linker script we provide this symbol and tell the linker to place every `COMMON` symbol into the `.bss` section, just in case some uninitialized variables are left out.
+`.bss` is defined the same way. `COMMON` is a special section same that comes from how compilers handle uninitialized variables historically. Old compilers could place such variables into a section called "COMMON" rather than the `.bss` section. Even though modern compilers place all the uninitialized data inside `.bss`, we still add this line into the script as a safety net.
 
-That's the whole linker script. You the full linker script is available in [linker.ld](./linker.ld).
+That's the whole linker script. The full linker script is available in [linker.ld](./linker.ld).
