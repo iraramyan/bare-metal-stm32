@@ -13,7 +13,7 @@ In this chapter we will focus on building process and understand how the chip in
 
 ## How to provide the right sequence of bits?
 
-To answer that question we want to understand the processor of the chip. Many MCUs, including STM32, use Arm Cortex-M processor [see Cortex-M guide](https://community.arm.com/cfs-file/__key/telligent-evolution-components-attachments/01-2142-00-00-00-00-52-96/White-Paper-_2D00_-Cortex_2D00_M-for-Beginners-_2D00_-2016-_2800_final-v3_2900_.pdf). There are things the processor expects to happen and interprets the bits accordingly. Those "things" can be listed:
+To answer that question we want to understand the processor of the chip. Many MCUs, including STM32, use Arm Cortex-M processor. There are things the processor expects to happen and interprets the bits accordingly. Those "things" can be listed:
 
 1. Boot from the selected memory
 2. Memory mapping (aliasing)
@@ -53,7 +53,7 @@ The very first entry (labeled "reserved" in the manual) is the initial value of 
 
 ## Writing Minimal Startup Code
 
-Now we know what the processor expects, so let’s give it exactly that. The purpose of startup code is, essentially, to provide vector table entries in the right order and set up the environment to execute `main()`. Startup can be written in C or Thumb assembly, but it's preferable to use assembly. Assembly allows you to have more control over the setup and see what the processor is exactly doing. Here we will use assembly (more specifically, **Arm Thumb assembly**).
+Now we know what the processor expects, so let’s give it exactly that. The purpose of startup code is, essentially, to provide vector table entries in the right order and set up the environment to execute `main()`. Startup can be written in C or Thumb assembly. Here we will use assembly because it allows you to have more control over the setup and see what the processor is exactly doing.
 
 *Note: in this section we will write the most minimal startup code, assuming there are no global/static variables. Only after understanding the minimal setup, we will move on to writing full startup code.*
 
@@ -200,7 +200,7 @@ int main(void) {
 }
 ```
 
-Every variable in this code is global or static. Our program expects them to be at their addresses in RAM with the right values already there. But after reset, RAM contains garbage, so we cannot be sure if it holds zeros or particular values in places we expect. Hence we want to do that manually, in the startup.
+Every variable in this code is global or static. Our program expects them to be at their addresses in RAM with the right values already there. But after reset, RAM contains undefined values, so we cannot be sure if it holds zeros or particular values in places we expect. Hence we want to do that manually, in the startup.
 
 Notice something in the code? All the variables have initial values except for `result`. Variables like `result` are called **uninitialized**, and those that hold initial values are called **initialized**. In fact, "uninitialized" is just a name. The C language guarantees zero-initialization for objects with static storage duration that have no explicit initializer.
 
@@ -481,7 +481,7 @@ Throughout this chapter I've said "we'll provide this in linker", "that's linker
 
 Besides relocation, the linker does **symbol resolution**. It matches every reference to a function or a variable (e.g. `stack`, `Reset_Handler`, `main` and so on). 
 
-Working with MCUs and Arm systems, the linker produces **ELF** files (Executable and Linkable Format). But the chip itself cannot use ELF, so it's usually converted it to `.bin` or `.hex`.
+Working with MCUs and Arm systems, the linker produces **ELF** files (Executable and Linkable Format). But the chip itself cannot use ELF, so it's usually converted to `.bin` or `.hex`.
 
 ## Writing Linker Script
 
@@ -516,7 +516,7 @@ The syntax is simple:
 
 `NAME (permissions) : ORIGIN = start_address, LENGTH = length`
 
-The `rx`, `rwx` are not ordinary permissions: instead, they are hints to the linker that the Flash memory contents aren't written at runtime, meanwhile RAM must be writable.
+The `rx`, `rwx` look like ordinary permissions but instead they are hints to the linker that the Flash memory contents aren't written at runtime, meanwhile RAM must be writable.
 
 Then we will calculate the address of the stack using the `RAM` memory that we defined. As we know, stack is the very top address in RAM, so we will calculate it as ORIGIN + LENGTH.
 
@@ -588,7 +588,7 @@ Now for the `.data` section, we must also provide the value of `sidata`, `sdata`
 
 ```
 
-`sdata = .` sets the `sdata` variable to be our current address, which is the beginning of `.data` section in RAM. Same is done with `.edata` after all the variables belonging to `.data` are loaded.
+`sdata = .` sets the `sdata` variable to be our current address, which is the beginning of `.data` section in RAM. Same is done with `edata` after all the variables belonging to `.data` are loaded.
 Notice we align before `.edata`. We do it because the startup code assumes all the addresses are multiples of 4.
 
 Next, you see `>RAM AT>FLASH`. The first part (`>RAM`) places the section inside the RAM, determining its VMA. `AT >FLASH` determines its LMA and allocates space for the initial contents in Flash.
