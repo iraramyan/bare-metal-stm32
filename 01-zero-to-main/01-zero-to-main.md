@@ -466,6 +466,10 @@ So let's use it to rewrite the vector table.
 
 Now our processor will handle every interrupt with an infinite loop instead of interpreting random bytes as handler addresses (yay :D). [See the full startup code](./full-startup.s)
 
+### The .rodata section
+
+Before moving on, there's a section left I want to talk about. It's called `.rodata` or read-only data. This is a section in Flash where the constant variables reside. They are in Flash because our code doesn't write to them, but rather we read from them, so there is no need to copy into RAM.
+
 ## Understanding Linking
 
 Throughout this chapter I've said "we'll provide this in linker", "that's linker's job", and so on quite often. In this section we will understand what linker actually does. Linker has two main jobs:
