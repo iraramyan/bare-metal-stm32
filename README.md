@@ -28,7 +28,7 @@ Go in order the first time; later guides assume the earlier ones. Every guide fo
 ```
 cd 01-zero-to-main/code
 make
-// 
+// will be added soon
 ```
 
 ## Contributing / feedback
