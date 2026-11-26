@@ -16,7 +16,7 @@ No CubeIDE, no HAL, no generated code. Everything is built from the reference ma
 ## Contents
 | # | Guide | What you'll learn |
 |---|-------|-------------------|
-| 1 | [Zero to Main](./01-zero-to-main) | What happens before `main` function: booting, vector table, startup code, linker script, `.data`/`.bss`/`.rodata` |
+| 1 | [Zero to Main](./01-zero-to-main) | What happens before `main` function: booting, vector table, startup code, linker script |
 | 2 | [Clocks](./02-clocks/) | HSE, PLL, flash latency, bus prescalers |
 
 Each guide has its own folder with the explanation and working code.
