@@ -1,10 +1,10 @@
 # Bare Metal STM32 Guides
 A collection of guides about how MCUs work: their peripherals and the concepts under the hood. Written mostly for the STM32 family, but many of the ideas apply to any microcontroller.
 
-No CubeIDE, no HAL, no generated code. Everything is built from the reference manual, a linker script, and your own startup code.
+No CubeIDE or HAL. Everything is built from the reference manual, a linker script and your own startup code.
 
 ## Who this is for
-- You know C (pointers, bit operations) and want to see what happens before `main()`
+- You know C (pointers, bit operations) and want to understand MCUs under the hood
 - You'd rather understand the registers than call a library function
 
 ## What you need
