@@ -30,3 +30,43 @@ Before writing our clock configuration, we should consider the four clock princi
 4. Configure while it's off, then turn it on.
 
 ## Writing clock configuration
+In this section we will understand more details about clocks by writing an initialization code and applying the principles above.
+
+As we said, after boot the system source clock is HSI. The first step will be to switch to HSE. Let's start from defining some registers. To turn on and switch to HSE, we will need `RCC_CR` and `RCC_CFGR`. See the reference manual of your chip to see the exact addresses and offsets of registers.
+
+```c
+// file: registers.h
+#ifndef REGISTERS_H
+#define REGISTERS_H
+#include <stdint.h>
+
+#define RCC_CR ((volatile uint32_t *)0x40023800)
+#define RCC_CFGR ((volatile uint32_t *)0x40023808)
+```
+Then, turn on the HSE clock by writing to the **HSEON** bit in the control register. It takes a moment for the crystal to oscillate and stabilize, so we must wait for it to be ready before switching to it (**HSERDY** bit). After the waiting, we will switch to it (**SW** bit field) and read the status (**SWS** bit field) to make sure it's our source clock now. 
+
+```c
+// file: clock_init.c
+#include "registers.h"
+
+void clock_init(void) {
+    // turn on HSE
+    *RCC_CR |= (1U << 16); // HSEON, bit 16
+    // wait until it's ready
+    while (!(*RCC_CR & (1U << 17))) {} // HSERDY, bit 17
+    // switch to HSE
+    *RCC_CFGR &= ~3U; // clear SW field, bits 0-1
+    *RCC_CFGR |= 1U; // set SW to 01 (that's the code for HSE)
+    // confirm the source clock is HSE
+    while (!(*RCC_CFGR & (1U << 2))) {} // SWS bit field, bits 2-3
+}
+```
+
+Now we will speed up the clock to 100MHz. We will configure PLL.
+
+
+
+
+
+
+
