@@ -112,11 +112,11 @@ You can find the `FLASH_ACR` (Flash access control register) in a section called
 
 Take a look at the register bits. We have a bit field called **LATENCY**. It tells the flash controller how many wait states to insert when the CPU reads from Flash.
 
-<img src="./assets/flash.png" width="370">
+<img src="./assets/flash.png" width="500">
 
 To know how many wait states your exact chip needs, we have a special table in the same section in the reference manual.
 
-<img src="./assets/wait.png" width="370">
+<img src="./assets/wait.png" width="500">
 
 To get the number right, you must find the voltage range your chip is powered at and the frequency of the clock. In our case it's 3 wait states.
 
