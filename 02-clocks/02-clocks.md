@@ -9,7 +9,8 @@ In this chapter we will discuss clocks, what they are, why we need them and writ
 The first thing to understand about clocks is **oscillators**. An oscillator is a circuit that generates clock signal. It's like a signal that alternates between LOW and HIGH at a certain frequency. This repeating signal produced by oscillators is what we call a **clock signal**. The processor relies on this signal to execute instructions and coordinate its operations.
 
 In STM32, there are two main oscillators: **HSI (High-Speed Internal)** and **HSE (High-Speed External)**. HSI is a circuit built inside the chip, meanwhile HSE is a more precise crystal oscillator located on the board. The picture below shows an example of HSE crystal.
-![example of crystal](./assets/crystal-osc.png)
+
+<img src="./assets/crystal-osc.png" width="370">
 
 The main difference between oscillators is their frequency and precision. HSI is usually 16MHz, meanwhile HSE is 25MHz. So HSE gives more precision, even though its startup is slower.
 
@@ -111,11 +112,11 @@ You can find the `FLASH_ACR` (Flash access control register) in a section called
 
 Take a look at the register bits. We have a bit field called **LATENCY**. It tells the flash controller how many wait states to insert when the CPU reads from Flash.
 
-![flash acr](./assets/flash.png)
+<img src="./assets/flash.png" width="370">
 
 To know how many wait states your exact chip needs, we have a special table in the same section in the reference manual.
 
-![wait states](./assets/wait.png)
+<img src="./assets/wait.png" width="370">
 
 To get the number right, you must find the voltage range your chip is powered at and the frequency of the clock. In our case it's 3 wait states.
 
