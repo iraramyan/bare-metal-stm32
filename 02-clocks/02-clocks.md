@@ -128,6 +128,7 @@ We will put **LATENCY** to the number of the wait states. Then, we will enable *
    Stores recently read data from flash. It can store 8 lines, the size is 128 bytes. It's meant for read-only data. It doesn't touch RAM at all. Reads from Flash are rarer, hence the tiny size.
 
 ```c
+// file: clock_init.c
         // set the LATENCY bit field to 3
         *FLASH_ACR &= ~15U; // clear LATENCY, bits 0-3
         *FLASH_ACR |= 3U; // set 3
@@ -142,11 +143,31 @@ We will put **LATENCY** to the number of the wait states. Then, we will enable *
 Now it's finally time to switch to PLL and finish...if all the buses can handle our clock frequency. Remember the principle 3, never run something faster than it can handle! Before we mentioned the APB1 bus whose limit is 50MHz. Fortunately, it's the only bus that won't handle our future system clock of 100MHz (remember, we haven't switched to it yet), so we need to set the prescaler for APB1. Bus prescalers can be found in the RCC configuration register, bit field **PPRE1**.
 
 ```c
+// file: clock_init.c
         // set PPRE1 to 2
         *RCC_CFGR &= ~(7U << 10); // clear PPRE1, bits 10-12
         *RCC_CFGR |= (4U << 10); // code 100 in binary (that is number 4) stands for 2 in PPRE1
 ```
 
+Can we finally switch to the PLL and call it quits with the clock startup? Surprisingly, yes! Now we turn on the PLL, wait until it's ready (principle 2), switch to it and confirm the system clock source is now the PLL.
 
+```c
+// file: clock_init.c
+        // turn on PLL
+        *RCC_CR |= (1U << 24); // PLLON, bit 24
+        // wait until it's ready
+        while (!(*RCC_CR & (1U << 25))) {} // PLLRDY, bit 25
+        // switch to PLL
+        *RCC_CFGR &= ~3U; // clear SW field, bits 0-1
+        *RCC_CFGR |= 2U; // set SW to 10, that's the code for PLL
+        // confirm the system clock source is PLL
+        while (!(*RCC_CFGR & (2U << 2))) {} // SWS, bits 2-3: 10 = PLL
+```
+The final files are ready and available: [clock_init.c](./clock_init.c), [registers.h](./registers.h)
 
+## Summary
+After reset the MCU runs on the internal 16 MHz HSI. In this chapter we started the external 25 MHz crystal (HSE), multiplied it with the PLL to reach 100 MHz and switched the system clock to it. Along the way we also had to make sure flash and the buses could handle the new speed.
 
+Every step followed one of the four clock principles. We waited for HSERDY before switching to HSE, for PLLRDY before switching to the PLL, then confirmed with SWS. We set 3 flash wait states and the APB1 prescaler to 2 before the switch so nothing ran out of spec, even briefly. The PLL's M, N and P values were written while the PLL was disabled, and only then did we set PLLON.
+
+The full sequence: start HSE, switch to it, configure PLL, set flash latency and caches, set the APB1 prescaler, start PLL, and switch to it.
