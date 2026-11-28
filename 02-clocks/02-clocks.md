@@ -169,6 +169,7 @@ Can we finally switch to the PLL and call it quits with the clock startup? Surpr
         *RCC_CFGR |= 2U; // set SW to 10, that's the code for PLL
         // confirm the system clock source is PLL
         while (!(*RCC_CFGR & (2U << 2))) {} // SWS, bits 2-3: 10 = PLL
+}
 ```
 The final files are ready and available: [clock_init.c](./clock_init.c), [registers.h](./registers.h)
 
