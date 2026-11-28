@@ -59,14 +59,34 @@ void clock_init(void) {
     *RCC_CFGR |= 1U; // set SW to 01 (that's the code for HSE)
     // confirm the source clock is HSE
     while (!(*RCC_CFGR & (1U << 2))) {} // SWS bit field, bits 2-3
-}
 ```
 
-Now we will speed up the clock to 100MHz. We will configure PLL.
+Now we will speed up the clock to 100MHz. We will configure PLL using `RCC_PLLCFGR` register. Append it to the registers.
 
+```c
+// file: registers.h
+#define RCC_PLLCFGR ((volatile uint32_t *)0x40023804)
+```
 
+Remember that PLL can be configured only while it's off (it's off after reset), that's principle 4!
+At first, we will select HSE as PLL clock source by writing to the **PLLSRC** bit. We then start the PLL configuration by setting up M, N and P values (bit fields **PLLM, PLLN, PLLP**). But first, there are important rules to know about those values. To get the desired frequency, we use the following formula:
 
+*OSCILLATOR -> /M -> \*N -> /P -> SYSTEM CLOCK*
 
+The oscillator is the input (25MHz in our case). First, we divide it by M value. The result must be in range **1-2MHz**. Then, we multiply it by N value. The result after N is called the **VCO** frequency, and the **100-432 MHz** limit applies to it. And then, finally, divide by P value, which can only be **2, 4, 6 or 8**. You can choose different combinations to achieve 100MHz, for example both *M=25, N=200, P=2* and *M=25, N=400, P=4* will do. 
 
+```c
+// file: clock_init.c
 
-
+        // select HSE as PLL source
+        *RCC_PLLCFGR |= (1U << 22); // PLLSRC, bit 22. HSE=1, HSI=0
+        // set M value to 25
+        *RCC_PLLCFGR &= ~63U; // clear PLLM, bits 0-5
+        *RCC_PLLCFGR |= 25U; // set PLLM to 25
+        // set N value to 200
+        *RCC_PLLCFGR &= ~(511U << 6); // clear PLLN, bits 6-14
+        *RCC_PLLCFGR |= (200U << 6); // set PLLN to 200
+        // set P value to 2
+        *RCC_PLLCFGR &= ~(3U << 16); // clear PLLP, bits 16-17
+        // the code for P=2 is 00, so clearing is enough
+```
