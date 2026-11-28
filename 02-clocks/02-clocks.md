@@ -8,7 +8,7 @@ In this chapter we will discuss clocks, what they are, why we need them and writ
 ## What is a clock?
 The first thing to understand about clocks is **oscillators**. An oscillator is a circuit that generates clock signal. It's like a signal that alternates between LOW and HIGH at a certain frequency. This repeating signal produced by oscillators is what we call a **clock signal**. The processor relies on this signal to execute instructions and coordinate its operations.
 
-In STM32, there are two types of oscillators: **HSI (High-Speed Internal)** and **HSE (High-Speed External)**. HSI is a circuit built inside the chip, meanwhile HSE is a more precise crystal oscillator located on the board. The picture below shows an example of HSE crystal.
+In STM32, there are two main oscillators: **HSI (High-Speed Internal)** and **HSE (High-Speed External)**. HSI is a circuit built inside the chip, meanwhile HSE is a more precise crystal oscillator located on the board. The picture below shows an example of HSE crystal.
 ![example of crystal](./assets/crystal-osc.png)
 
 The main difference between oscillators is their frequency and precision. HSI is usually 16MHz, meanwhile HSE is 25MHz. So HSE gives more precision, even though its startup is slower.
@@ -35,6 +35,7 @@ Before writing our clock configuration, we should consider the four clock princi
 ## Writing clock configuration
 In this section we will understand more details about clocks by writing an initialization code and applying the principles above.
 
+### Switching to HSE
 As we said, after boot the system source clock is HSI. The first step will be to switch to HSE. Let's start from defining some registers. To turn on and switch to HSE, we will need `RCC_CR` and `RCC_CFGR`. See the reference manual of your chip to see the exact addresses and offsets of registers.
 
 ```c
@@ -64,6 +65,7 @@ void clock_init(void) {
     while (!(*RCC_CFGR & (1U << 2))) {} // SWS bit field, bits 2-3
 ```
 
+### Configure PLL
 Now we will speed up the clock to 100MHz. We will configure PLL using `RCC_PLLCFGR` register. Append it to the registers.
 
 ```c
@@ -94,6 +96,7 @@ The oscillator is the input (25MHz in our case). First, we divide it by M value.
         // the code for P=2 is 00, so clearing is enough
 ```
 
+### Set wait states
 You might think it's time to switch to PLL clock and celebrate, but we actually meet a new problem. Remember Flash memory and that it also participates in the runtime of our program? Well, Flash is way slower than RAM and it most likely won't catch up with our sped-up clock and read wrong data.
 
 The solution to this problem is to enable **CPU waits**. This means that the CPU will wait for Flash to finish what it's doing at the moment (for example, fetching an instruction or reading a constant) before moving on. You might ask, but won't this slow down the execution if we wait for Flash so many times? It definitely will, and you will notice it in comparably more complex codes with lots of instructions and read-only data. But this problem also has a solution: the **PRFTEN**, **ICEN** and **DCEN** bits in `FLASH_ACR` register. We will go through them one by one.
@@ -103,6 +106,7 @@ You can find the `FLASH_ACR` (Flash access control register) in a section called
 ```c
 // file: registers.h
 #define FLASH_ACR ((volatile uint32_t *)0x40023C00)
+#endif
 ```
 
 Take a look at the register bits. We have a bit field called **LATENCY**. It tells the flash controller how many wait states to insert when the CPU reads from Flash.
@@ -140,7 +144,8 @@ We will put **LATENCY** to the number of the wait states. Then, we will enable *
         *FLASH_ACR |= (1U << 10); // DCEN, bit 10
 ```
 
-Now it's finally time to switch to PLL and finish...if all the buses can handle our clock frequency. Remember the principle 3, never run something faster than it can handle! Before we mentioned the APB1 bus whose limit is 50MHz. Fortunately, it's the only bus that won't handle our future system clock of 100MHz (remember, we haven't switched to it yet), so we need to set the prescaler for APB1. Bus prescalers can be found in the RCC configuration register, bit field **PPRE1**.
+### APB1 prescaler
+Before we switch we must make sure that all the buses can handle our clock frequency. Remember the principle 3, never run something faster than it can handle! Before we mentioned the APB1 bus whose limit is 50MHz. Fortunately, it's the only bus that won't handle our future system clock of 100MHz (remember, we haven't switched to it yet), so we need to set the prescaler for APB1. Bus prescalers can be found in the RCC configuration register, bit field **PPRE1**.
 
 ```c
 // file: clock_init.c
@@ -149,6 +154,7 @@ Now it's finally time to switch to PLL and finish...if all the buses can handle 
         *RCC_CFGR |= (4U << 10); // code 100 in binary (that is number 4) stands for 2 in PPRE1
 ```
 
+### Switch to PLL
 Can we finally switch to the PLL and call it quits with the clock startup? Surprisingly, yes! Now we turn on the PLL, wait until it's ready (principle 2), switch to it and confirm the system clock source is now the PLL.
 
 ```c
