@@ -612,3 +612,15 @@ Create `.bss` section next:
 `.bss` is defined the same way. `COMMON` is a special section name that comes from how compilers historically handled uninitialized variables. Old compilers could place such variables into a section called "COMMON" rather than the `.bss` section. Even though modern compilers place all the uninitialized data inside `.bss`, we still add this line into the script as a safety net.
 
 That's the whole linker script. The full linker script is available in [linker.ld](./linker.ld).
+
+## Summary
+
+This chapter explains what an STM32 (Arm Cortex-M) does between reset and `main()` and explains how to write your own startup code and linker script.
+
+What the processor expects after reset: The chip boots from the selected memory, which is aliased to address 0x00000000. The processor then reads the vector table, which must come first in memory. Its first entry is the initial stack pointer (the end of RAM), and the second is the Reset Handler. The remaining entries are interrupt handlers, with zeros in the "reserved" slots.
+
+Startup code (assembly): The minimal version has a short vector table, a `Reset_Handler` that calls `main()` and then loops forever, and a `Default_Handler` that is just an infinite loop. This only works without global or static variables. The full version also prepares RAM before `main()`: it copies initialized variables (`.data`) from Flash to RAM, and zeroes uninitialized ones (`.bss`), which saves Flash space since no zeros need to be stored. Constants (`.rodata`) stay in Flash. The vector table is expanded to about 100 entries using `.rept`.
+
+Linking and the linker script: The linker does relocation (assigning final addresses to sections) and symbol resolution (matching names like main and stack to their definitions). The linker script defines the entry point, Flash and RAM regions and the stack address. It places the sections in order: vector table, `.text`, `.rodata`, then `.data` (in RAM, but stored in Flash with AT >FLASH), and `.bss`. It also provides the symbols the startup code needs (sdata, edata, sidata, sbss, ebss).
+
+The startup code and linker script work as a pair, and their symbol names must match. The linker lays out memory, and the startup code uses that layout to set up RAM before running `main()`.
