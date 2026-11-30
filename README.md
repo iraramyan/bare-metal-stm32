@@ -18,6 +18,9 @@ No CubeIDE or HAL. Everything is built from the reference manual, a linker scrip
 |---|-------|-------------------|
 | 1 | [Zero to Main](./01-zero-to-main) | What happens before `main` function: booting, vector table, startup code, linker script |
 | 2 | [Clocks](./02-clocks/) | HSE, PLL, flash latency, bus prescalers |
+| 3 | [Timers](./03-timers/) | will be added |
+| 4 | [USART](./04-usart/) | will be added |
+| 5 | [I2C](./05-i2c/) | will be added |
 
 Each guide has its own folder with the explanation and working code.
 
